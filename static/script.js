@@ -460,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const matchesCategory = selectedCategory === 'ALL' || cardCategory === selectedCategory;
 
       if (matchesSearch && matchesCategory) {
-        card.style.display = 'flex';
+        card.style.display = '';
         visibleCount++;
       } else {
         card.style.display = 'none';
@@ -491,11 +491,24 @@ document.addEventListener('DOMContentLoaded', () => {
   if (searchInput) searchInput.addEventListener('input', filterAndSortBooks);
   if (sortSelect) sortSelect.addEventListener('change', filterAndSortBooks);
 
+  const sidebarCats = document.querySelectorAll('.sidebar-cat-btn');
+
+  function setActiveCategory(categoryName) {
+    catPills.forEach((p) => p.classList.toggle('active', p.dataset.category === categoryName));
+    sidebarCats.forEach((b) => b.classList.toggle('active', b.dataset.category === categoryName));
+    filterAndSortBooks();
+  }
+
   catPills.forEach((pill) => {
     pill.addEventListener('click', () => {
-      catPills.forEach((p) => p.classList.remove('active'));
-      pill.classList.add('active');
-      filterAndSortBooks();
+      setActiveCategory(pill.dataset.category || 'ALL');
+    });
+  });
+
+  sidebarCats.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      showSection('books');
+      setActiveCategory(btn.dataset.category || 'ALL');
     });
   });
 });

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <meta name="theme-color" content="#07111f" />
+    <meta name="theme-color" content="#0b0f14" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Rohith Books" />
@@ -13,9 +13,9 @@
     <title>V.U Rohith Books</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='6') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='6') }}"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='7') }}"></script>
   </head>
   <body class="{% if logged_in %}logged-in{% endif %} {% if owner_logged %}owner-logged{% endif %}" data-default-section="{{ default_section }}" data-logged-in="{{ 'true' if logged_in else 'false' }}" data-user-states='{{ (user_states or {"bookmarks": [], "statuses": {}}) | tojson }}'>
     <div class="page-shell">
@@ -58,15 +58,31 @@
       </header>
 
       {% if logged_in %}
-        <nav class="main-nav" aria-label="Main navigation">
-          <button type="button" class="nav-link active" data-section="books">Book Listings</button>
-          <button type="button" class="nav-link" data-section="favorites">Favorites ❤️</button>
-          <button type="button" class="nav-link" data-section="requests">Request Book 📩</button>
-          <button type="button" class="nav-link" data-section="entry">Visitor Entry Pass 🪪</button>
-          {% if owner_logged %}
-            <button type="button" class="nav-link" data-section="upload">Upload</button>
-          {% endif %}
-        </nav>
+        <div class="studio-workspace">
+          <aside class="studio-sidebar" aria-label="Library navigation">
+            <div>
+              <p class="sidebar-section-label">Library</p>
+              <nav class="main-nav" aria-label="Main navigation">
+                <button type="button" class="nav-link active" data-section="books">📚 Discover</button>
+                <button type="button" class="nav-link" data-section="favorites">❤️ Favorites</button>
+                <button type="button" class="nav-link" data-section="requests">📩 Request Book</button>
+                <button type="button" class="nav-link" data-section="entry">🪪 Profile &amp; Pass</button>
+                <a href="{{ url_for('my_downloads') }}" class="sidebar-link">📥 My Downloads</a>
+                <a href="{{ url_for('settings_page') }}" class="sidebar-link">⚙️ Settings</a>
+                {% if owner_logged %}
+                  <button type="button" class="nav-link" data-section="upload">⬆️ Upload Book</button>
+                {% endif %}
+              </nav>
+            </div>
+            <div class="sidebar-cats" aria-label="Subject filters">
+              <p class="sidebar-section-label" style="margin-left: 4px;">Subjects</p>
+              <button type="button" class="sidebar-cat-btn active" data-category="ALL">All Subjects</button>
+              {% for category in categories %}
+                <button type="button" class="sidebar-cat-btn" data-category="{{ category['name'] }}">{{ category['name'] }}</button>
+              {% endfor %}
+            </div>
+          </aside>
+          <div class="studio-main">
       {% endif %}
 
       {% if announcements %}
@@ -99,45 +115,80 @@
           <!-- Front / Landing Page -->
           <section id="landing" class="panel">
             <div class="panel-inner landing-hero">
-              <div class="hero-badge">📚 Digital Knowledge Hub</div>
-              <h1>Welcome to V.U Rohith Books</h1>
-              <p class="hero-subtitle">
-                Explore thousands of academic textbooks, storybooks, and reference materials. 
-                Sign in to read online, download books, access your digital visitor ID pass, and save your favorite titles.
-              </p>
-              <div class="hero-actions">
-                <button type="button" class="primary-button" onclick="showSection('login')">🔑 Login to Library</button>
-                <button type="button" class="secondary-button" onclick="showSection('signup')">📝 Create Account</button>
-              </div>
+              <div class="editorial-hero-grid">
+                <div>
+                  <div class="hero-badge">✦ V.U Rohith Digital Library</div>
+                  <h1>Your Knowledge Studio, <span class="hero-title-accent">Reimagined.</span></h1>
+                  <p class="hero-subtitle">
+                    Read curated academic textbooks, storybooks, and reference guides in a distraction-free dark studio.
+                    Preview PDFs instantly, download for offline study, and carry your verified Digital Visitor Pass.
+                  </p>
+                  <div class="hero-actions">
+                    <button type="button" class="primary-button" onclick="showSection('login')">🔑 Enter Library</button>
+                    <button type="button" class="secondary-button" onclick="showSection('signup')">📝 Create Visitor Account</button>
+                  </div>
+                  <div class="hero-live-stats">
+                    <div class="hero-stat-pill">
+                      <strong>{{ library_stats['total_books'] }}</strong>
+                      <span>Books</span>
+                    </div>
+                    <div class="hero-stat-pill">
+                      <strong>{{ library_stats['total_categories'] }}</strong>
+                      <span>Subjects</span>
+                    </div>
+                    <div class="hero-stat-pill">
+                      <strong>{{ library_stats['total_downloads'] }}</strong>
+                      <span>Downloads</span>
+                    </div>
+                    <div class="hero-stat-pill">
+                      <strong>{{ library_stats['total_reviews'] }}</strong>
+                      <span>Reviews</span>
+                    </div>
+                  </div>
+                </div>
 
-              <!-- Live Library Metrics Strip -->
-              <div class="hero-live-stats">
-                <div class="hero-stat-pill">
-                  <strong>{{ library_stats['total_books'] }}</strong>
-                  <span>Curated Books</span>
-                </div>
-                <div class="hero-stat-pill">
-                  <strong>{{ library_stats['total_categories'] }}</strong>
-                  <span>Subjects</span>
-                </div>
-                <div class="hero-stat-pill">
-                  <strong>{{ library_stats['total_downloads'] }}</strong>
-                  <span>Downloads</span>
-                </div>
-                <div class="hero-stat-pill">
-                  <strong>{{ library_stats['total_reviews'] }}</strong>
-                  <span>Reader Reviews</span>
+                <div class="hero-showcase-panel">
+                  <div class="hero-showcase-header">
+                    <span>✦ Spotlight Editions</span>
+                    <span>{{ books|length }} Live</span>
+                  </div>
+                  {% if books %}
+                    <div class="hero-stack-grid">
+                      {% for book in books[:2] %}
+                        <div class="shelf-book-card" style="flex: unset;" onclick="showSection('login')">
+                          <div class="book-cover-frame shelf-cover">
+                            {% if book['has_cover'] %}
+                              <img src="{{ url_for('book_cover', book_id=book['id']) }}" alt="{{ book['title'] }} cover" class="book-cover-img" loading="lazy" />
+                            {% else %}
+                              <div class="book-cover-art cover-theme-{{ (book['id'] or 0) % 5 }}">
+                                <span class="cover-spine"></span>
+                                <span class="cover-edition">{{ book['category_name'] or 'Library' }}</span>
+                                <strong class="cover-title">{{ book['title'] }}</strong>
+                                <span class="cover-author">{{ book['author'] or 'Unknown' }}</span>
+                              </div>
+                            {% endif %}
+                          </div>
+                          <div class="shelf-book-meta">
+                            <h4>{{ book['title'] }}</h4>
+                            <p>{{ book['author'] or 'Unknown Author' }}</p>
+                          </div>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <p class="empty-state" style="text-align: center;">Sign in to browse the library catalog.</p>
+                  {% endif %}
                 </div>
               </div>
 
               {% if books %}
                 <div class="landing-preview-section">
-                  <div class="section-header" style="margin-bottom: 16px;">
-                    <h2 style="font-size: 1.35rem; margin: 0;">Featured Shelf</h2>
+                  <div class="section-header" style="margin-bottom: 14px;">
+                    <h2 style="font-size: 1.35rem; margin: 0;">Trending on the Shelf</h2>
                     <span class="section-badge">Sign in to read &amp; download</span>
                   </div>
-                  <div class="featured-shelf-grid">
-                    {% for book in books[:4] %}
+                  <div class="horizontal-shelf">
+                    {% for book in books[:8] %}
                       <div class="shelf-book-card" onclick="showSection('login')">
                         <div class="book-cover-frame shelf-cover">
                           {% if book['has_cover'] %}
@@ -171,18 +222,18 @@
               <div class="hero-features-grid">
                 <div class="feature-card">
                   <div class="feature-icon">📚</div>
-                  <h3>Digital Library Catalog</h3>
-                  <p>Browse categorized textbooks, storybooks, mathematics, and lesson guides in high quality.</p>
+                  <h3>Curated Library Catalog</h3>
+                  <p>Browse textbooks, storybooks, mathematics, and reference guides with instant PDF preview.</p>
                 </div>
                 <div class="feature-card">
                   <div class="feature-icon">🪪</div>
-                  <h3>Student Visitor Pass</h3>
-                  <p>Generate and print your authorized digital student visitor ID pass with barcode validation.</p>
+                  <h3>Verified Visitor Pass</h3>
+                  <p>Generate and print your official digital student visitor ID card with barcode validation.</p>
                 </div>
                 <div class="feature-card">
-                  <div class="feature-icon">⭐</div>
-                  <h3>Ratings & Reviews</h3>
-                  <p>See peer reviews, star ratings, and community recommendations before reading.</p>
+                  <div class="feature-icon">📩</div>
+                  <h3>Direct Book Requests</h3>
+                  <p>Need a specific textbook or syllabus guide? Request titles directly from the Admin library team.</p>
                 </div>
               </div>
             </div>
@@ -266,8 +317,45 @@
         {% else %}
           <section id="books" class="panel active">
             <div class="panel-inner">
+              {% if books %}
+                <div class="spotlight-shelf-wrap">
+                  <div class="section-header" style="margin-bottom: 12px;">
+                    <h2 style="font-size: 1.35rem; margin: 0;">Spotlight Shelf</h2>
+                    <span class="section-badge">Swipe to browse</span>
+                  </div>
+                  <div class="horizontal-shelf">
+                    {% for book in books[:8] %}
+                      <div class="shelf-book-card" onclick="window.location.href='{{ url_for('book_details', book_id=book['id']) }}'">
+                        <div class="book-cover-frame shelf-cover">
+                          {% if book['has_cover'] %}
+                            <img src="{{ url_for('book_cover', book_id=book['id']) }}" alt="{{ book['title'] }} cover" class="book-cover-img" loading="lazy" />
+                          {% else %}
+                            <div class="book-cover-art cover-theme-{{ (book['id'] or 0) % 5 }}">
+                              <span class="cover-spine"></span>
+                              <span class="cover-edition">{{ book['category_name'] or 'Library' }}</span>
+                              <strong class="cover-title">{{ book['title'] }}</strong>
+                              <span class="cover-author">{{ book['author'] or 'Unknown Author' }}</span>
+                            </div>
+                          {% endif %}
+                        </div>
+                        <div class="shelf-book-meta">
+                          <h4>{{ book['title'] }}</h4>
+                          <p>{{ book['author'] or 'Unknown Author' }}</p>
+                          <div class="shelf-mini-stats">
+                            {% if book['avg_rating'] and book['avg_rating'] > 0 %}
+                              <span>⭐ {{ book['avg_rating'] }}</span>
+                            {% endif %}
+                            <span>📥 {{ book['download_count'] or 0 }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+
               <div class="section-header">
-                <h2>Book Listings</h2>
+                <h2>All Books</h2>
                 <span class="section-badge" id="book-count-badge">{{ books|length }} titles</span>
               </div>
 
@@ -314,38 +402,40 @@
                       {% endif %}
                     </div>
 
-                    <div class="book-card-center">
-                      <div class="card-badges">
-                        <span class="tag">{{ book['category_name'] or 'General' }}</span>
-                        {% if book['avg_rating'] and book['avg_rating'] > 0 %}
-                          <span class="rating-badge">⭐ {{ book['avg_rating'] }} ({{ book['review_count'] }})</span>
-                        {% endif %}
-                        <span class="dl-badge">📥 {{ book['download_count'] or 0 }}</span>
-                        {% if book['id'] in downloaded_book_ids %}
-                          <span class="downloaded-badge">✓ Downloaded</span>
-                        {% endif %}
+                    <div class="book-card-main-col">
+                      <div class="book-card-center">
+                        <div class="card-badges">
+                          <span class="tag">{{ book['category_name'] or 'General' }}</span>
+                          {% if book['avg_rating'] and book['avg_rating'] > 0 %}
+                            <span class="rating-badge">⭐ {{ book['avg_rating'] }} ({{ book['review_count'] }})</span>
+                          {% endif %}
+                          <span class="dl-badge">📥 {{ book['download_count'] or 0 }}</span>
+                          {% if book['id'] in downloaded_book_ids %}
+                            <span class="downloaded-badge">✓ Downloaded</span>
+                          {% endif %}
+                        </div>
+                        <h3>{{ book['title'] }}</h3>
+                        <p class="meta"><strong>Author:</strong> {{ book['author'] or 'Unknown Author' }} • <span>{{ book['uploaded_at'][:10] if book['uploaded_at'] else 'Library Edition' }}</span></p>
+                        <p class="book-description">{{ (book['description'] or 'No description available.')[:180] }}{% if (book['description'] or '')|length > 180 %}...{% endif %}</p>
+                        
+                        <div class="status-tracker-row">
+                          <select class="status-select small" data-book-id="{{ book['id'] }}">
+                            <option value="">+ Status</option>
+                            <option value="reading">📖 Reading</option>
+                            <option value="completed">✅ Completed</option>
+                            <option value="want">📌 Want to Read</option>
+                          </select>
+                          <span class="status-pill-badge" id="status-pill-{{ book['id'] }}" style="display:none;"></span>
+                        </div>
                       </div>
-                      <h3>{{ book['title'] }}</h3>
-                      <p class="meta"><strong>Author:</strong> {{ book['author'] or 'Unknown Author' }} • <span>{{ book['uploaded_at'][:10] if book['uploaded_at'] else 'Library Edition' }}</span></p>
-                      <p class="book-description">{{ (book['description'] or 'No description available.')[:180] }}{% if (book['description'] or '')|length > 180 %}...{% endif %}</p>
-                      
-                      <div class="status-tracker-row">
-                        <select class="status-select small" data-book-id="{{ book['id'] }}">
-                          <option value="">+ Status</option>
-                          <option value="reading">📖 Reading</option>
-                          <option value="completed">✅ Completed</option>
-                          <option value="want">📌 Want to Read</option>
-                        </select>
-                        <span class="status-pill-badge" id="status-pill-{{ book['id'] }}" style="display:none;"></span>
-                      </div>
-                    </div>
 
-                    <div class="book-card-right">
-                      <button type="button" class="bookmark-btn" data-book-id="{{ book['id'] }}" aria-label="Bookmark book" title="Save to Favorites">♡</button>
-                      <button type="button" class="ghost-button small share-book-btn" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}" title="Share book link">🔗 Share</button>
-                      <button type="button" class="ghost-button small preview-trigger" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">👁️ Preview</button>
-                      <a href="{{ url_for('book_details', book_id=book['id']) }}" class="secondary-button small">Details</a>
-                      <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button small" download>Download</a>
+                      <div class="book-card-right">
+                        <button type="button" class="bookmark-btn" data-book-id="{{ book['id'] }}" aria-label="Bookmark book" title="Save to Favorites">♡</button>
+                        <button type="button" class="ghost-button small share-book-btn" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}" title="Share book link">🔗 Share</button>
+                        <button type="button" class="ghost-button small preview-trigger" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">👁️ Preview</button>
+                        <a href="{{ url_for('book_details', book_id=book['id']) }}" class="secondary-button small">Details</a>
+                        <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button small" download>Download</a>
+                      </div>
                     </div>
                   </article>
                 {% else %}
@@ -598,6 +688,10 @@
           </div>
         </section>
       </main>
+      {% if logged_in %}
+          </div>
+        </div>
+      {% endif %}
     </div>
 
     <!-- Preview Modal -->
