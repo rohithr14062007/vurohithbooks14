@@ -120,7 +120,7 @@ def remove_storage_file(filename):
         print(f"Warning: Could not remove storage object {filename}: {e}")
 
 
-def get_user_by_username(username):
+def get_user_by_username(username, raise_on_error=False):
     if not username or not supabase:
         return None
     try:
@@ -132,6 +132,8 @@ def get_user_by_username(username):
         return res_email.data[0] if res_email.data else None
     except Exception as e:
         print(f"Error getting user by username: {e}")
+        if raise_on_error:
+            raise
         return None
 
 
@@ -495,7 +497,12 @@ def login():
         flash("Please enter both username/email and password.", "error")
         return redirect(url_for("home", section="auth"))
 
-    user = get_user_by_username(username)
+    try:
+        user = get_user_by_username(username, raise_on_error=True)
+    except Exception as e:
+        flash(f"Unable to connect to Supabase database. Please check if your Supabase project is active. ({e})", "error")
+        return redirect(url_for("home", section="auth"))
+
     if not user or not check_password_hash(user.get("password_hash", ""), password):
         flash("Invalid username or password.", "error")
         return redirect(url_for("home", section="auth"))
@@ -1207,6 +1214,15 @@ def serve_sw():
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     response.headers["Service-Worker-Allowed"] = "/"
     return response
+
+
+@app.route("/health")
+def health_check():
+    try:
+        supabase.table("users").select("id").limit(1).execute()
+        return {"status": "ok", "supabase_connected": True}, 200
+    except Exception as e:
+        return {"status": "error", "supabase_connected": False, "error": str(e)}, 503
 
 
 if __name__ == "__main__":
