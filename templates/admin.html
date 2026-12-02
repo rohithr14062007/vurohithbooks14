@@ -36,6 +36,16 @@
         </div>
       </header>
 
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
       <main class="admin-main">
         <section class="stats-grid">
           <div class="stat-card">
@@ -227,9 +237,17 @@
 
         <section id="users-tab" class="admin-panel">
           <div class="panel-inner">
-            <div class="section-header">
+            <div class="section-header" style="flex-wrap: wrap; gap: 10px;">
               <h2>Users</h2>
-              <a href="{{ url_for('export_users') }}" class="secondary-button small">📥 Export User Details CSV</a>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                {% set non_admin_count = users | rejectattr('is_admin') | list | length %}
+                {% if non_admin_count > 0 %}
+                  <form method="post" action="{{ url_for('admin_remove_other_users') }}" onsubmit="return confirm('Remove all {{ non_admin_count }} non-admin user(s) and their visitor entries, reviews, and downloads? Only Admin will remain.');">
+                    <button type="submit" class="secondary-button small danger">🗑️ Remove All Other Users ({{ non_admin_count }})</button>
+                  </form>
+                {% endif %}
+                <a href="{{ url_for('export_users') }}" class="secondary-button small">📥 Export User Details CSV</a>
+              </div>
             </div>
             <div class="admin-list">
               {% for user in users %}
@@ -238,9 +256,16 @@
                     <h3>{{ user['username'] }}</h3>
                     <p>{{ user['email'] }} • {{ user['role'] }}</p>
                   </div>
-                  <span class="role-badge {% if user['is_admin'] %}admin{% else %}user{% endif %}">
-                    {{ 'Admin' if user['is_admin'] else user['role'] }}
-                  </span>
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="role-badge {% if user['is_admin'] %}admin{% else %}user{% endif %}">
+                      {{ 'Admin' if user['is_admin'] else user['role'] }}
+                    </span>
+                    {% if not user['is_admin'] and user['username']|lower != 'admin' %}
+                      <form method="post" action="{{ url_for('admin_delete_user', user_id=user['id']) }}" onsubmit="return confirm('Remove user {{ user['username'] }}?');">
+                        <button type="submit" class="secondary-button small danger">Remove</button>
+                      </form>
+                    {% endif %}
+                  </div>
                 </div>
               {% endfor %}
             </div>

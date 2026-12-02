@@ -665,6 +665,38 @@ def change_password():
     return redirect(url_for("settings_page"))
 
 
+def is_admin_user(user):
+    """Return True if the user record represents an administrator account."""
+    if not user:
+        return False
+    return bool(user.get("is_admin")) or str(user.get("username", "")).strip().lower() == "admin"
+
+
+def delete_user_by_id(user_id):
+    """Permanently delete a user and all dependent records/files from Supabase."""
+    uploaded_books = supabase.table("books").select("id, filename").eq("uploaded_by", user_id).execute()
+    uploaded_book_ids = [book["id"] for book in uploaded_books.data or []]
+
+    if uploaded_book_ids:
+        for book_id in uploaded_book_ids:
+            supabase.table("reviews").delete().eq("book_id", book_id).execute()
+            supabase.table("download_history").delete().eq("book_id", book_id).execute()
+
+        for book in uploaded_books.data or []:
+            file_path = os.path.join(UPLOAD_FOLDER, book["filename"])
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            else:
+                remove_storage_file(book["filename"])
+
+        supabase.table("books").delete().eq("uploaded_by", user_id).execute()
+
+    supabase.table("reviews").delete().eq("user_id", user_id).execute()
+    supabase.table("download_history").delete().eq("user_id", user_id).execute()
+    supabase.table("student_entries").delete().eq("user_id", user_id).execute()
+    supabase.table("users").delete().eq("id", user_id).execute()
+
+
 @app.route("/settings/delete-account", methods=["POST"])
 def delete_account():
     if not session.get("user_id"):
@@ -694,33 +726,7 @@ def delete_account():
     user_id = session["user_id"]
     
     try:
-        # Get uploaded books
-        uploaded_books = supabase.table("books").select("id, filename").eq("uploaded_by", user_id).execute()
-        uploaded_book_ids = [book["id"] for book in uploaded_books.data or []]
-        
-        # Delete reviews and downloads for uploaded books
-        if uploaded_book_ids:
-            for book_id in uploaded_book_ids:
-                supabase.table("reviews").delete().eq("book_id", book_id).execute()
-                supabase.table("download_history").delete().eq("book_id", book_id).execute()
-            
-            # Delete uploaded book files from Storage or the legacy local folder.
-            for book in uploaded_books.data or []:
-                file_path = os.path.join(UPLOAD_FOLDER, book["filename"])
-                if os.path.exists(file_path):
-                    os.remove(file_path)
-                else:
-                    remove_storage_file(book["filename"])
-            
-            # Delete books
-            supabase.table("books").delete().eq("uploaded_by", user_id).execute()
-        
-        # Delete user data
-        supabase.table("reviews").delete().eq("user_id", user_id).execute()
-        supabase.table("download_history").delete().eq("user_id", user_id).execute()
-        supabase.table("student_entries").delete().eq("user_id", user_id).execute()
-        supabase.table("users").delete().eq("id", user_id).execute()
-        
+        delete_user_by_id(user_id)
         session.clear()
         flash("Your account and related data were permanently deleted.", "success")
     except Exception as e:
@@ -962,6 +968,52 @@ def delete_book(book_id):
     except Exception as e:
         flash(f"Error deleting book: {e}", "error")
 
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/delete-user/<int:user_id>", methods=["POST"])
+def admin_delete_user(user_id):
+    if not session.get("is_admin"):
+        flash("Unauthorized", "error")
+        return redirect(url_for("home"))
+    if not supabase:
+        flash("Database error.", "error")
+        return redirect(url_for("admin_dashboard"))
+    try:
+        user = get_user_by_id(user_id)
+        if not user:
+            flash("User not found.", "error")
+        elif is_admin_user(user):
+            flash("Administrator accounts cannot be deleted.", "error")
+        else:
+            delete_user_by_id(user_id)
+            flash(f"User '{user.get('username')}' was removed.", "success")
+    except Exception as e:
+        flash(f"Error deleting user: {e}", "error")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/remove-other-users", methods=["POST"])
+def admin_remove_other_users():
+    if not session.get("is_admin"):
+        flash("Unauthorized", "error")
+        return redirect(url_for("home"))
+    if not supabase:
+        flash("Database error.", "error")
+        return redirect(url_for("admin_dashboard"))
+    try:
+        users = get_users()
+        removed_count = 0
+        for user in users:
+            if not is_admin_user(user):
+                delete_user_by_id(user["id"])
+                removed_count += 1
+        if removed_count == 0:
+            flash("No non-admin users found to remove.", "info")
+        else:
+            flash(f"Removed {removed_count} non-admin user(s). Only Admin remains.", "success")
+    except Exception as e:
+        flash(f"Error removing non-admin users: {e}", "error")
     return redirect(url_for("admin_dashboard"))
 
 
