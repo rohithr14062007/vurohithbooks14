@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='8') }}" />
     <script defer src="{{ url_for('static', filename='script.js', v='7') }}"></script>
   </head>
   <body>
@@ -117,7 +117,7 @@
                         <td>{{ book['title'] }}</td>
                         <td>{{ book['author'] or 'Unknown Author' }}</td>
                         <td>{{ book['category_name'] or 'General' }}</td>
-                        <td>{{ book['description'] or 'No description available.' }}</td>
+                        <td><span class="book-desc-cell" title="{{ book['description'] or 'No description available.' }}">{{ book['description'] or 'No description available.' }}</span></td>
                         <td>{{ book['uploaded_at'][:10] if book['uploaded_at'] else '—' }}</td>
                         <td>
                           <div class="button-row compact-actions">

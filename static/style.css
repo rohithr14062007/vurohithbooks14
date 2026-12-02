@@ -1337,6 +1337,36 @@ select {
 .student-table td { font-size: 0.88rem; color: var(--text); }
 .student-table tbody tr:hover { background: rgba(16, 185, 129, 0.04); }
 
+/* Book Inventory Table Column Proportions */
+.book-table th:nth-child(1),
+.book-table td:nth-child(1) { min-width: 160px; }
+
+.book-table th:nth-child(2),
+.book-table td:nth-child(2) { min-width: 185px; }
+
+.book-table th:nth-child(3),
+.book-table td:nth-child(3) { min-width: 130px; white-space: nowrap; }
+
+.book-table th:nth-child(4),
+.book-table td:nth-child(4) { width: 175px; max-width: 185px; }
+
+.book-table th:nth-child(5),
+.book-table td:nth-child(5) { min-width: 140px; white-space: nowrap; }
+
+.book-table th:nth-child(6),
+.book-table td:nth-child(6) { min-width: 210px; white-space: nowrap; }
+
+.book-desc-cell {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 175px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
 .admin-list { display: grid; gap: 12px; }
 
 .admin-item {
