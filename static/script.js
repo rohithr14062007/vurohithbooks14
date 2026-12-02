@@ -372,6 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dlLink = e.target.closest('a[href*="/download/"]');
     if (dlLink) {
       setTimeout(refreshDownloadsPanel, 800);
+      setTimeout(refreshDownloadsPanel, 2500);
     }
   });
 

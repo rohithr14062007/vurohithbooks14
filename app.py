@@ -637,6 +637,8 @@ def get_download_history(user_id=None):
         downloads = []
         for dl in response.data or []:
             book_info = dl.get("books") or {}
+            if not book_info.get("id"):
+                continue
             user_info = dl.get("users") or {}
             cat_info = book_info.get("categories") or {}
             dl_item = {
