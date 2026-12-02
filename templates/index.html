@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='9') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='9') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='10') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='10') }}"></script>
   </head>
   <body class="{% if logged_in %}logged-in{% endif %} {% if owner_logged %}owner-logged{% endif %}" data-default-section="{{ default_section }}" data-logged-in="{{ 'true' if logged_in else 'false' }}" data-user-states='{{ (user_states or {"bookmarks": [], "statuses": {}}) | tojson }}'>
     <div class="page-shell">
@@ -498,38 +498,25 @@
             <div class="panel-inner">
               <div class="section-header">
                 <h2>📥 My Downloads</h2>
-                <span class="section-badge">{{ user_downloads|length }} saved</span>
+                <span class="section-badge" id="downloads-count-badge">{{ user_downloads|length }} downloaded</span>
               </div>
-              {% if user_downloads %}
-                <ul class="download-list" style="margin-bottom: 24px;">
-                  {% for dl in user_downloads %}
-                    <li>
-                      <div>
-                        <strong><a href="{{ url_for('book_details', book_id=dl['book_id']) }}" style="color: var(--text); text-decoration: none;">{{ dl['book_title'] }}</a></strong>
-                        <small>{{ dl['author'] or 'Unknown Author' }} • {{ dl['category_name'] or 'General' }} • Downloaded {{ dl['downloaded_at'][:10] if dl['downloaded_at'] else '' }}</small>
-                      </div>
-                      <a href="{{ url_for('download_book', book_id=dl['book_id']) }}" download class="primary-button small">Download Again</a>
-                    </li>
-                  {% endfor %}
-                </ul>
-              {% else %}
-                <p class="empty-state" style="margin-bottom: 20px;">You haven't downloaded any books yet. Download any title below!</p>
-              {% endif %}
-
-              {% if books %}
-                <h3 style="margin: 0 0 12px;">Quick Library Downloads</h3>
-                <ul class="download-list">
-                  {% for book in books %}
-                    <li>
-                      <div>
-                        <strong><a href="{{ url_for('book_details', book_id=book['id']) }}" style="color: var(--text); text-decoration: none;">{{ book['title'] }}</a></strong>
-                        <small>{{ book['author'] or 'Unknown Author' }} • {{ book['category_name'] or 'General' }}</small>
-                      </div>
-                      <a href="{{ url_for('download_book', book_id=book['id']) }}" download class="secondary-button small">📥 Download</a>
-                    </li>
-                  {% endfor %}
-                </ul>
-              {% endif %}
+              <div id="downloads-list-container">
+                {% if user_downloads %}
+                  <ul class="download-list">
+                    {% for dl in user_downloads %}
+                      <li>
+                        <div>
+                          <strong><a href="{{ url_for('book_details', book_id=dl['book_id']) }}" style="color: var(--text); text-decoration: none;">{{ dl['book_title'] }}</a></strong>
+                          <small>{{ dl['author'] or 'Unknown Author' }} • {{ dl['category_name'] or 'General' }} • Downloaded {{ dl['downloaded_at'][:10] if dl['downloaded_at'] else '' }}</small>
+                        </div>
+                        <a href="{{ url_for('download_book', book_id=dl['book_id']) }}" download class="primary-button small">Download Again</a>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <p class="empty-state">You haven't downloaded any books yet. Download any book and it will appear here!</p>
+                {% endif %}
+              </div>
             </div>
           </section>
 

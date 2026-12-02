@@ -56,6 +56,65 @@ function showSection(id) {
   if (id === 'favorites') {
     renderFavorites();
   }
+  if (id === 'downloads') {
+    refreshDownloadsPanel();
+  }
+}
+
+function refreshDownloadsPanel() {
+  const container = document.getElementById('downloads-list-container');
+  const badge = document.getElementById('downloads-count-badge');
+  if (!container || document.body.dataset.loggedIn !== 'true') return;
+
+  fetch('/api/my-downloads')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.downloads)) return;
+      const items = data.downloads;
+      if (badge) badge.textContent = `${items.length} downloaded`;
+
+      container.innerHTML = '';
+      if (items.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'empty-state';
+        empty.textContent = "You haven't downloaded any books yet. Download any book and it will appear here!";
+        container.appendChild(empty);
+        return;
+      }
+
+      const ul = document.createElement('ul');
+      ul.className = 'download-list';
+      items.forEach((dl) => {
+        const li = document.createElement('li');
+        const infoDiv = document.createElement('div');
+        const strong = document.createElement('strong');
+        const titleLink = document.createElement('a');
+        titleLink.href = `/book/${dl.book_id}`;
+        titleLink.style.color = 'var(--text)';
+        titleLink.style.textDecoration = 'none';
+        titleLink.textContent = dl.book_title || 'Book';
+        strong.appendChild(titleLink);
+
+        const small = document.createElement('small');
+        const datePart = dl.downloaded_at ? ` • Downloaded ${String(dl.downloaded_at).slice(0, 10)}` : '';
+        small.textContent = `${dl.author || 'Unknown Author'} • ${dl.category_name || 'General'}${datePart}`;
+
+        infoDiv.appendChild(strong);
+        infoDiv.appendChild(small);
+
+        const dlLink = document.createElement('a');
+        dlLink.href = `/download/${dl.book_id}`;
+        dlLink.setAttribute('download', '');
+        dlLink.className = 'primary-button small';
+        dlLink.textContent = 'Download Again';
+
+        li.appendChild(infoDiv);
+        li.appendChild(dlLink);
+        ul.appendChild(li);
+      });
+      container.appendChild(ul);
+    })
+    .catch(() => {});
 }
 
 function showToast(message) {
@@ -306,6 +365,14 @@ document.addEventListener('DOMContentLoaded', () => {
       e.stopPropagation();
       toggleBookmark(btn.dataset.bookId);
     });
+  });
+
+  // Refresh My Downloads panel automatically when any download link is clicked
+  document.addEventListener('click', (e) => {
+    const dlLink = e.target.closest('a[href*="/download/"]');
+    if (dlLink) {
+      setTimeout(refreshDownloadsPanel, 800);
+    }
   });
 
   // Share button handlers

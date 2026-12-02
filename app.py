@@ -637,6 +637,7 @@ def get_download_history(user_id=None):
         downloads = []
         for dl in response.data or []:
             book_info = dl.get("books") or {}
+            user_info = dl.get("users") or {}
             cat_info = book_info.get("categories") or {}
             dl_item = {
                 "id": dl.get("id"),
@@ -644,8 +645,8 @@ def get_download_history(user_id=None):
                 "book_id": book_info.get("id"),
                 "book_title": book_info.get("title", "Unknown"),
                 "author": book_info.get("author", "Unknown"),
-                "user_id": dl.get("users", {}).get("id"),
-                "username": dl.get("users", {}).get("username", "Unknown"),
+                "user_id": user_info.get("id"),
+                "username": user_info.get("username", "Unknown"),
                 "category_name": cat_info.get("name", "Others") if isinstance(cat_info, dict) else "Others",
             }
             downloads.append(dl_item)
@@ -1728,6 +1729,14 @@ def admin_delete_announcement(ann_id):
             conn.close()
     flash("Announcement removed.", "success")
     return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/api/my-downloads")
+def api_my_downloads():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    return jsonify({"downloads": get_download_history(user_id=user_id)})
 
 
 @app.route("/api/user-book-states", methods=["GET", "POST"])
