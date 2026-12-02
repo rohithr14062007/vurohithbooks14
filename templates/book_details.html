@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='7') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='9') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='9') }}"></script>
   </head>
   <body class="details-page-body">
     <div class="page-shell detail-shell">
@@ -113,6 +113,31 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- About Author Section -->
+        <div class="detail-card" style="margin-top: 24px;">
+          <h2>✍️ About the Author</h2>
+          <div class="author-card-top" style="margin-bottom: 12px;">
+            <span class="profile-avatar-sm">{{ (book['author'] or 'UA')[:2]|upper }}</span>
+            <div>
+              <h3 style="margin: 0; font-family: var(--font-serif);">{{ book['author'] or 'Unknown Author' }}</h3>
+              <p class="author-meta-line" style="margin: 2px 0 0;">Author of {{ book['title'] }}</p>
+            </div>
+          </div>
+          <p class="author-bio-text" style="margin-bottom: 0;">
+            {{ book['about_author'] or ((book['author'] or 'This author') ~ ' has contributed "' ~ book['title'] ~ '" to the V.U Rohith Digital Library collection.') }}
+          </p>
+          {% if author_books %}
+            <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--stroke);">
+              <p class="detail-label" style="margin-bottom: 10px;">More Books by {{ book['author'] }}</p>
+              <div class="author-books-chips">
+                {% for ab in author_books %}
+                  <a href="{{ url_for('book_details', book_id=ab['id']) }}" class="author-book-chip">📖 {{ ab['title'] }}</a>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
         </div>
 
         <!-- Rating & Reviews Section -->

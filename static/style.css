@@ -1762,3 +1762,69 @@ body.light-theme .role-badge.admin { color: #b45309; }
   .book-card.horizontal { grid-template-columns: 1fr; text-align: left; }
   .book-card-left.book-cover-frame { width: 112px; height: 158px; margin: 0 auto; }
 }
+
+.clickable-card {
+  cursor: pointer;
+}
+
+.author-profile-card {
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid var(--stroke);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.author-card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.author-card-top h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+}
+
+.author-meta-line {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.author-bio-text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.author-books-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.author-book-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--accent);
+  background: var(--primary-soft);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.author-book-chip:hover {
+  transform: translateY(-1px);
+  background: rgba(16, 185, 129, 0.22);
+}
+

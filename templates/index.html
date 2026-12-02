@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='7') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='7') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='9') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='9') }}"></script>
   </head>
   <body class="{% if logged_in %}logged-in{% endif %} {% if owner_logged %}owner-logged{% endif %}" data-default-section="{{ default_section }}" data-logged-in="{{ 'true' if logged_in else 'false' }}" data-user-states='{{ (user_states or {"bookmarks": [], "statuses": {}}) | tojson }}'>
     <div class="page-shell">
@@ -50,7 +50,6 @@
             <button type="button" class="ghost-button small nav-link active" data-section="landing" onclick="showSection('landing')">Home</button>
             <button type="button" class="primary-button small nav-link" data-section="auth" onclick="showSection('auth')">Login / Signup</button>
           {% else %}
-            <a href="{{ url_for('my_downloads') }}" class="ghost-button small">📥 Downloads</a>
             <a href="{{ url_for('settings_page') }}" class="ghost-button small icon-only-btn" title="Settings">⚙️</a>
             <a href="{{ url_for('logout') }}" class="ghost-button small">Log out</a>
           {% endif %}
@@ -64,10 +63,12 @@
               <p class="sidebar-section-label">Library</p>
               <nav class="main-nav" aria-label="Main navigation">
                 <button type="button" class="nav-link active" data-section="books">📚 Discover</button>
+                <button type="button" class="nav-link" data-section="high-rated">⭐ High Rated Books</button>
                 <button type="button" class="nav-link" data-section="favorites">❤️ Favorites</button>
+                <button type="button" class="nav-link" data-section="downloads">📥 Downloads</button>
+                <button type="button" class="nav-link" data-section="authors">✍️ About Author</button>
                 <button type="button" class="nav-link" data-section="requests">📩 Request Book</button>
                 <button type="button" class="nav-link" data-section="entry">🪪 Profile &amp; Pass</button>
-                <a href="{{ url_for('my_downloads') }}" class="sidebar-link">📥 My Downloads</a>
                 <a href="{{ url_for('settings_page') }}" class="sidebar-link">⚙️ Settings</a>
                 {% if owner_logged %}
                   <button type="button" class="nav-link" data-section="upload">⬆️ Upload Book</button>
@@ -317,43 +318,6 @@
         {% else %}
           <section id="books" class="panel active">
             <div class="panel-inner">
-              {% if books %}
-                <div class="spotlight-shelf-wrap">
-                  <div class="section-header" style="margin-bottom: 12px;">
-                    <h2 style="font-size: 1.35rem; margin: 0;">Spotlight Shelf</h2>
-                    <span class="section-badge">Swipe to browse</span>
-                  </div>
-                  <div class="horizontal-shelf">
-                    {% for book in books[:8] %}
-                      <div class="shelf-book-card" onclick="window.location.href='{{ url_for('book_details', book_id=book['id']) }}'">
-                        <div class="book-cover-frame shelf-cover">
-                          {% if book['has_cover'] %}
-                            <img src="{{ url_for('book_cover', book_id=book['id']) }}" alt="{{ book['title'] }} cover" class="book-cover-img" loading="lazy" />
-                          {% else %}
-                            <div class="book-cover-art cover-theme-{{ (book['id'] or 0) % 5 }}">
-                              <span class="cover-spine"></span>
-                              <span class="cover-edition">{{ book['category_name'] or 'Library' }}</span>
-                              <strong class="cover-title">{{ book['title'] }}</strong>
-                              <span class="cover-author">{{ book['author'] or 'Unknown Author' }}</span>
-                            </div>
-                          {% endif %}
-                        </div>
-                        <div class="shelf-book-meta">
-                          <h4>{{ book['title'] }}</h4>
-                          <p>{{ book['author'] or 'Unknown Author' }}</p>
-                          <div class="shelf-mini-stats">
-                            {% if book['avg_rating'] and book['avg_rating'] > 0 %}
-                              <span>⭐ {{ book['avg_rating'] }}</span>
-                            {% endif %}
-                            <span>📥 {{ book['download_count'] or 0 }}</span>
-                          </div>
-                        </div>
-                      </div>
-                    {% endfor %}
-                  </div>
-                </div>
-              {% endif %}
-
               <div class="section-header">
                 <h2>All Books</h2>
                 <span class="section-badge" id="book-count-badge">{{ books|length }} titles</span>
@@ -381,7 +345,9 @@
 
               <div class="books-grid" id="books-grid-container">
                 {% for book in books %}
-                  <article class="book-card horizontal" 
+                  <article class="book-card horizontal clickable-card"
+                           onclick="window.location.href='{{ url_for('book_details', book_id=book['id']) }}'"
+                           data-book-url="{{ url_for('book_details', book_id=book['id']) }}"
                            data-book-id="{{ book['id'] }}" 
                            data-category="{{ book['category_name'] or 'Others' }}"
                            data-title="{{ book['title'] }}"
@@ -418,7 +384,7 @@
                         <p class="meta"><strong>Author:</strong> {{ book['author'] or 'Unknown Author' }} • <span>{{ book['uploaded_at'][:10] if book['uploaded_at'] else 'Library Edition' }}</span></p>
                         <p class="book-description">{{ (book['description'] or 'No description available.')[:180] }}{% if (book['description'] or '')|length > 180 %}...{% endif %}</p>
                         
-                        <div class="status-tracker-row">
+                        <div class="status-tracker-row" onclick="event.stopPropagation();">
                           <select class="status-select small" data-book-id="{{ book['id'] }}">
                             <option value="">+ Status</option>
                             <option value="reading">📖 Reading</option>
@@ -429,11 +395,10 @@
                         </div>
                       </div>
 
-                      <div class="book-card-right">
+                      <div class="book-card-right" onclick="event.stopPropagation();">
                         <button type="button" class="bookmark-btn" data-book-id="{{ book['id'] }}" aria-label="Bookmark book" title="Save to Favorites">♡</button>
                         <button type="button" class="ghost-button small share-book-btn" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}" title="Share book link">🔗 Share</button>
                         <button type="button" class="ghost-button small preview-trigger" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">👁️ Preview</button>
-                        <a href="{{ url_for('book_details', book_id=book['id']) }}" class="secondary-button small">Details</a>
                         <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button small" download>Download</a>
                       </div>
                     </div>
@@ -445,23 +410,157 @@
             </div>
           </section>
 
+          <section id="high-rated" class="panel">
+            <div class="panel-inner">
+              <div class="section-header">
+                <h2>⭐ High Rated Books</h2>
+                <span class="section-badge">Top Community Picks</span>
+              </div>
+              {% if high_rated_books %}
+                <div class="spotlight-shelf-wrap">
+                  <div class="horizontal-shelf">
+                    {% for book in high_rated_books[:8] %}
+                      <div class="shelf-book-card" onclick="window.location.href='{{ url_for('book_details', book_id=book['id']) }}'">
+                        <div class="book-cover-frame shelf-cover">
+                          {% if book['has_cover'] %}
+                            <img src="{{ url_for('book_cover', book_id=book['id']) }}" alt="{{ book['title'] }} cover" class="book-cover-img" loading="lazy" />
+                          {% else %}
+                            <div class="book-cover-art cover-theme-{{ (book['id'] or 0) % 5 }}">
+                              <span class="cover-spine"></span>
+                              <span class="cover-edition">{{ book['category_name'] or 'Library' }}</span>
+                              <strong class="cover-title">{{ book['title'] }}</strong>
+                              <span class="cover-author">{{ book['author'] or 'Unknown Author' }}</span>
+                            </div>
+                          {% endif %}
+                        </div>
+                        <div class="shelf-book-meta">
+                          <h4>{{ book['title'] }}</h4>
+                          <p>{{ book['author'] or 'Unknown Author' }}</p>
+                          <div class="shelf-mini-stats">
+                            {% if book['avg_rating'] and book['avg_rating'] > 0 %}
+                              <span>⭐ {{ book['avg_rating'] }}</span>
+                            {% else %}
+                              <span>★ Top Pick</span>
+                            {% endif %}
+                            <span>📥 {{ book['download_count'] or 0 }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+
+                <div class="books-grid">
+                  {% for book in high_rated_books %}
+                    <article class="book-card horizontal clickable-card" onclick="window.location.href='{{ url_for('book_details', book_id=book['id']) }}'">
+                      <div class="book-card-left book-cover-frame">
+                        {% if book['has_cover'] %}
+                          <img src="{{ url_for('book_cover', book_id=book['id']) }}" alt="{{ book['title'] }} cover" class="book-cover-img" loading="lazy" />
+                        {% else %}
+                          <div class="book-cover-art cover-theme-{{ (book['id'] or 0) % 5 }}">
+                            <span class="cover-spine"></span>
+                            <span class="cover-edition">{{ book['category_name'] or 'General' }}</span>
+                            <strong class="cover-title">{{ book['title'] }}</strong>
+                            <span class="cover-author">{{ book['author'] or 'Unknown' }}</span>
+                          </div>
+                        {% endif %}
+                      </div>
+                      <div class="book-card-main-col">
+                        <div class="book-card-center">
+                          <div class="card-badges">
+                            <span class="tag">{{ book['category_name'] or 'General' }}</span>
+                            {% if book['avg_rating'] and book['avg_rating'] > 0 %}
+                              <span class="rating-badge">⭐ {{ book['avg_rating'] }} / 5 ({{ book['review_count'] }})</span>
+                            {% else %}
+                              <span class="rating-badge">☆ Not rated yet</span>
+                            {% endif %}
+                            <span class="dl-badge">📥 {{ book['download_count'] or 0 }}</span>
+                          </div>
+                          <h3>{{ book['title'] }}</h3>
+                          <p class="meta"><strong>Author:</strong> {{ book['author'] or 'Unknown Author' }}</p>
+                          <p class="book-description">{{ (book['description'] or 'No description available.')[:150] }}</p>
+                        </div>
+                        <div class="book-card-right" onclick="event.stopPropagation();">
+                          <button type="button" class="ghost-button small preview-trigger" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">👁️ Preview</button>
+                          <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button small" download>Download</a>
+                        </div>
+                      </div>
+                    </article>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="empty-state">No books available yet.</p>
+              {% endif %}
+            </div>
+          </section>
+
           <section id="downloads" class="panel">
             <div class="panel-inner">
-              <h2>Download Books</h2>
-              {% if books %}
-                <ul class="download-list">
-                  {% for book in books %}
+              <div class="section-header">
+                <h2>📥 My Downloads</h2>
+                <span class="section-badge">{{ user_downloads|length }} saved</span>
+              </div>
+              {% if user_downloads %}
+                <ul class="download-list" style="margin-bottom: 24px;">
+                  {% for dl in user_downloads %}
                     <li>
                       <div>
-                        <strong>{{ book['title'] }}</strong>
-                        <small>{{ book['author'] or 'Unknown Author' }} • {{ book['category_name'] or 'General' }}</small>
+                        <strong><a href="{{ url_for('book_details', book_id=dl['book_id']) }}" style="color: var(--text); text-decoration: none;">{{ dl['book_title'] }}</a></strong>
+                        <small>{{ dl['author'] or 'Unknown Author' }} • {{ dl['category_name'] or 'General' }} • Downloaded {{ dl['downloaded_at'][:10] if dl['downloaded_at'] else '' }}</small>
                       </div>
-                      <a href="{{ url_for('download_book', book_id=book['id']) }}" download class="primary-button small">Download</a>
+                      <a href="{{ url_for('download_book', book_id=dl['book_id']) }}" download class="primary-button small">Download Again</a>
                     </li>
                   {% endfor %}
                 </ul>
               {% else %}
-                <p class="empty-state">No books available yet.</p>
+                <p class="empty-state" style="margin-bottom: 20px;">You haven't downloaded any books yet. Download any title below!</p>
+              {% endif %}
+
+              {% if books %}
+                <h3 style="margin: 0 0 12px;">Quick Library Downloads</h3>
+                <ul class="download-list">
+                  {% for book in books %}
+                    <li>
+                      <div>
+                        <strong><a href="{{ url_for('book_details', book_id=book['id']) }}" style="color: var(--text); text-decoration: none;">{{ book['title'] }}</a></strong>
+                        <small>{{ book['author'] or 'Unknown Author' }} • {{ book['category_name'] or 'General' }}</small>
+                      </div>
+                      <a href="{{ url_for('download_book', book_id=book['id']) }}" download class="secondary-button small">📥 Download</a>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+          </section>
+
+          <section id="authors" class="panel">
+            <div class="panel-inner">
+              <div class="section-header">
+                <h2>✍️ About Authors</h2>
+                <span class="section-badge">{{ authors_directory|length }} authors</span>
+              </div>
+              {% if authors_directory %}
+                <div class="admin-list">
+                  {% for author in authors_directory %}
+                    <div class="author-profile-card">
+                      <div class="author-card-top">
+                        <span class="profile-avatar-sm">{{ author['name'][:2]|upper }}</span>
+                        <div style="flex: 1; min-width: 0;">
+                          <h3>{{ author['name'] }}</h3>
+                          <p class="author-meta-line">{{ author['books']|length }} {{ 'book' if author['books']|length == 1 else 'books' }} in library • {{ author['total_downloads'] }} total downloads</p>
+                        </div>
+                      </div>
+                      <p class="author-bio-text">{{ author['bio'] or 'Featured author in the V.U Rohith Digital Library collection. Click any book below to preview or download their works.' }}</p>
+                      <div class="author-books-chips">
+                        {% for b in author['books'] %}
+                          <a href="{{ url_for('book_details', book_id=b['id']) }}" class="author-book-chip">📖 {{ b['title'] }}</a>
+                        {% endfor %}
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="empty-state">No authors listed yet.</p>
               {% endif %}
             </div>
           </section>
@@ -478,6 +577,10 @@
                   <label>
                     <span>Author</span>
                     <input type="text" name="author" placeholder="Enter author name" />
+                  </label>
+                  <label>
+                    <span>About Author (Optional)</span>
+                    <textarea name="about_author" rows="2" placeholder="Short biography or background about the author..."></textarea>
                   </label>
                   <label>
                     <span>Category</span>

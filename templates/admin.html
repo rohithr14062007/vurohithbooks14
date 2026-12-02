@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='8') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='7') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='9') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='9') }}"></script>
   </head>
   <body>
     <div class="page-shell admin-shell">
@@ -121,7 +121,7 @@
                         <td>{{ book['uploaded_at'][:10] if book['uploaded_at'] else '—' }}</td>
                         <td>
                           <div class="button-row compact-actions">
-                            <button type="button" class="ghost-button small edit-book-trigger" data-book-id="{{ book['id'] }}" data-title="{{ book['title'] }}" data-author="{{ book['author'] }}" data-category-id="{{ book['category_id'] }}" data-description="{{ book['description'] }}">Edit</button>
+                            <button type="button" class="ghost-button small edit-book-trigger" data-book-id="{{ book['id'] }}" data-title="{{ book['title'] }}" data-author="{{ book['author'] }}" data-about-author="{{ book['about_author'] or '' }}" data-category-id="{{ book['category_id'] }}" data-description="{{ book['description'] }}">Edit</button>
                             <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button small" download>Download</a>
                             <form method="post" action="{{ url_for('delete_book', book_id=book['id']) }}" onsubmit="return confirm('Delete this book?');">
                               <button type="submit" class="secondary-button small danger">Delete</button>
@@ -150,6 +150,10 @@
               <label>
                 <span>Author</span>
                 <input type="text" name="author" placeholder="Enter author name" />
+              </label>
+              <label>
+                <span>About Author (Optional)</span>
+                <textarea name="about_author" rows="2" placeholder="Short biography or background about the author..."></textarea>
               </label>
               <label>
                 <span>Category</span>
@@ -463,6 +467,10 @@
             <label>
               <span>Author</span>
               <input type="text" id="edit-book-author" name="author" />
+            </label>
+            <label>
+              <span>About Author (Optional)</span>
+              <textarea id="edit-book-about-author" name="about_author" rows="2" placeholder="Short biography about the author..."></textarea>
             </label>
             <label>
               <span>Category</span>

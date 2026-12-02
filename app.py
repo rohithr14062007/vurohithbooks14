@@ -1,6 +1,7 @@
 import os
 import random
 import io
+import json
 import mimetypes
 import sqlite3
 import uuid
@@ -201,6 +202,102 @@ def upload_book_cover(book_id, cover_file):
         },
     )
     return True
+
+
+AUTHOR_META_PATH = "meta/book_authors.json"
+
+
+def get_author_bios():
+    """Load book_id -> about_author mapping from Supabase Storage (or local DB fallback)."""
+    if supabase:
+        try:
+            raw = download_storage_file(AUTHOR_META_PATH)
+            data = json.loads(raw.decode("utf-8"))
+            if isinstance(data, dict):
+                return {str(k): str(v) for k, v in data.items() if v}
+        except Exception:
+            pass
+    conn = None
+    try:
+        conn = _get_local_conn()
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS author_bios (book_id INTEGER PRIMARY KEY, about_author TEXT NOT NULL)"
+        )
+        rows = conn.execute("SELECT book_id, about_author FROM author_bios").fetchall()
+        return {str(r["book_id"]): r["about_author"] for r in rows if r["about_author"]}
+    except Exception:
+        return {}
+    finally:
+        if conn:
+            conn.close()
+
+
+def save_author_bio(book_id, bio):
+    """Persist or delete about_author text for a book ID in Supabase Storage + local fallback."""
+    bios = get_author_bios()
+    key = str(book_id)
+    clean_bio = (bio or "").strip()
+    if clean_bio:
+        bios[key] = clean_bio
+    else:
+        bios.pop(key, None)
+
+    if supabase:
+        try:
+            payload = json.dumps(bios, ensure_ascii=False).encode("utf-8")
+            try:
+                supabase.storage.from_(STORAGE_BUCKET).remove([AUTHOR_META_PATH])
+            except Exception:
+                pass
+            supabase.storage.from_(STORAGE_BUCKET).upload(
+                AUTHOR_META_PATH,
+                payload,
+                {"content-type": "application/json", "upsert": "true"},
+            )
+            return
+        except Exception as e:
+            print(f"Warning: Could not persist author bio in Storage: {e}")
+
+    conn = None
+    try:
+        conn = _get_local_conn()
+        with conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS author_bios (book_id INTEGER PRIMARY KEY, about_author TEXT NOT NULL)"
+            )
+            if clean_bio:
+                conn.execute(
+                    "INSERT INTO author_bios (book_id, about_author) VALUES (?, ?) "
+                    "ON CONFLICT(book_id) DO UPDATE SET about_author = excluded.about_author",
+                    (book_id, clean_bio),
+                )
+            else:
+                conn.execute("DELETE FROM author_bios WHERE book_id = ?", (book_id,))
+    except Exception as e:
+        print(f"Warning: Could not persist local author bio: {e}")
+    finally:
+        if conn:
+            conn.close()
+
+
+def get_authors_directory(books):
+    """Group library books by author with aggregated counts and author bio."""
+    directory = {}
+    for book in books or []:
+        author_name = (book.get("author") or "Unknown Author").strip() or "Unknown Author"
+        key = author_name.lower()
+        if key not in directory:
+            directory[key] = {
+                "name": author_name,
+                "bio": book.get("about_author") or "",
+                "books": [],
+                "total_downloads": 0,
+            }
+        if not directory[key]["bio"] and book.get("about_author"):
+            directory[key]["bio"] = book.get("about_author")
+        directory[key]["books"].append(book)
+        directory[key]["total_downloads"] += int(book.get("download_count") or 0)
+    return sorted(directory.values(), key=lambda a: (-len(a["books"]), a["name"].lower()))
 
 
 def is_missing_table_error(err):
@@ -441,6 +538,7 @@ def get_books(search=None, category_id=None):
             pass
 
         cover_map = get_cover_map()
+        author_bios = get_author_bios()
         for book in response.data or []:
             book_item = dict(book)
             book_item["uploader"] = book.get("users", {}).get("username", "Unknown") if isinstance(book.get("users"), dict) else "Unknown"
@@ -450,6 +548,7 @@ def get_books(search=None, category_id=None):
             book_item["avg_rating"] = round(sum(ratings) / len(ratings), 1) if ratings else 0.0
             book_item["download_count"] = dl_data.get(book["id"], 0)
             book_item["has_cover"] = book["id"] in cover_map
+            book_item["about_author"] = author_bios.get(str(book["id"]), "")
             books.append(book_item)
         
         return books
@@ -469,6 +568,7 @@ def get_book_by_id(book_id):
         book["uploader"] = book.get("users", {}).get("username", "Unknown") if isinstance(book.get("users"), dict) else "Unknown"
         book["category_name"] = book.get("categories", {}).get("name", "Others") if isinstance(book.get("categories"), dict) else "Others"
         book["has_cover"] = book_id in get_cover_map()
+        book["about_author"] = get_author_bios().get(str(book_id), "")
         try:
             rev_res = supabase.table("reviews").select("rating").eq("book_id", book_id).execute()
             ratings = [r["rating"] for r in (rev_res.data or [])]
@@ -663,7 +763,14 @@ def home():
     categories = get_categories()
     announcements = get_announcements(limit=5)
     my_requests = get_book_requests(user_id=user["id"]) if user else []
+    user_downloads = get_download_history(user_id=user["id"]) if user else []
     user_states = get_user_book_states(user["id"]) if user else {"bookmarks": [], "statuses": {}}
+    high_rated_books = sorted(
+        books,
+        key=lambda b: (float(b.get("avg_rating") or 0), int(b.get("review_count") or 0), int(b.get("download_count") or 0)),
+        reverse=True,
+    )
+    authors_directory = get_authors_directory(books)
     library_stats = {
         "total_books": len(books),
         "total_categories": len(categories),
@@ -677,6 +784,9 @@ def home():
         logged_in=bool(user),
         owner_logged=bool(user and user.get("is_admin")),
         books=books,
+        high_rated_books=high_rated_books,
+        user_downloads=user_downloads,
+        authors_directory=authors_directory,
         downloaded_book_ids=downloaded_book_ids,
         student_entry=student_entry,
         categories=categories,
@@ -689,6 +799,11 @@ def home():
         library_stats=library_stats,
         default_section=default_section,
     )
+
+
+@app.route("/high-rated")
+def high_rated_page():
+    return redirect(url_for("home", section="high-rated"))
 
 
 @app.route("/forgot-password", methods=["POST"])
@@ -1072,6 +1187,7 @@ def upload_file():
 
     title = request.form.get("title", "").strip()
     author = request.form.get("author", "").strip()
+    about_author = request.form.get("about_author", "").strip()
     description = request.form.get("description", "").strip()
     category_id = request.form.get("category_id", "", type=int) or None
     uploaded = request.files.get("file")
@@ -1130,6 +1246,8 @@ def upload_file():
                 upload_book_cover(inserted.data[0]["id"], cover_file)
             except Exception as cover_err:
                 print(f"Warning: Book uploaded, but cover upload failed: {cover_err}")
+        if about_author and inserted.data:
+            save_author_bio(inserted.data[0]["id"], about_author)
         
         flash(f"{title or original_name} uploaded successfully!", "success")
     except Exception as e:
@@ -1147,9 +1265,16 @@ def book_details(book_id):
         flash("Book not found.", "error")
         return redirect(url_for("home"))
 
+    author_name = (book.get("author") or "").strip().lower()
+    author_books = [
+        b for b in get_books()
+        if b.get("id") != book_id and (b.get("author") or "").strip().lower() == author_name and author_name
+    ]
+
     return render_template(
         "book_details.html",
         book=book,
+        author_books=author_books,
         reviews=get_book_reviews(book_id),
         current_user=get_user_by_id(session.get("user_id")),
         logged_in=bool(session.get("user_id")),
@@ -1257,6 +1382,7 @@ def delete_book(book_id):
             else:
                 remove_storage_file(book_data.get("filename"))
             remove_book_cover(book_id)
+            save_author_bio(book_id, "")
             
             supabase.table("books").delete().eq("id", book_id).execute()
             flash(f"{book_data['title']} was removed.", "success")
@@ -1429,6 +1555,7 @@ def edit_book(book_id):
         return redirect(url_for("home"))
     title = request.form.get("title", "").strip()
     author = request.form.get("author", "").strip()
+    about_author = request.form.get("about_author", "").strip()
     category_id = request.form.get("category_id")
     description = request.form.get("description", "").strip()
     try:
@@ -1436,6 +1563,7 @@ def edit_book(book_id):
         if category_id:
             payload["category_id"] = int(category_id)
         supabase.table("books").update(payload).eq("id", book_id).execute()
+        save_author_bio(book_id, about_author)
         cover_file = request.files.get("cover")
         if cover_file and cover_file.filename:
             upload_book_cover(book_id, cover_file)

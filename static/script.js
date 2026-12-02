@@ -173,21 +173,24 @@ function renderFavorites() {
       clone.style.display = '';
       const bookmarkBtn = clone.querySelector('.bookmark-btn');
       if (bookmarkBtn) {
-        bookmarkBtn.addEventListener('click', () => {
+        bookmarkBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           toggleBookmark(bid);
           renderFavorites();
         });
       }
       const previewBtn = clone.querySelector('.preview-trigger');
       if (previewBtn) {
-        previewBtn.addEventListener('click', () => {
+        previewBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           const title = previewBtn.dataset.bookTitle || 'Book';
           openPreviewModal(bid, title);
         });
       }
       const shareBtn = clone.querySelector('.share-book-btn');
       if (shareBtn) {
-        shareBtn.addEventListener('click', () => {
+        shareBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           shareBook(shareBtn.dataset.bookId, shareBtn.dataset.bookTitle);
         });
       }
@@ -231,6 +234,8 @@ function populateEditModal(btn) {
   form.action = `/admin/edit-book/${id}`;
   document.getElementById('edit-book-title').value = btn.dataset.title || '';
   document.getElementById('edit-book-author').value = btn.dataset.author || '';
+  const aboutEl = document.getElementById('edit-book-about-author');
+  if (aboutEl) aboutEl.value = btn.dataset.aboutAuthor || '';
   document.getElementById('edit-book-category').value = btn.dataset.categoryId || '';
   document.getElementById('edit-book-description').value = btn.dataset.description || '';
 
@@ -312,16 +317,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Auto-dismiss flash alerts after 5 seconds
+  // Auto-dismiss flash alerts after 2 seconds
   document.querySelectorAll('.flash').forEach((flashEl) => {
     setTimeout(() => {
-      flashEl.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+      flashEl.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
       flashEl.style.opacity = '0';
       flashEl.style.transform = 'translateY(-6px)';
       setTimeout(() => {
         if (flashEl.parentNode) flashEl.remove();
-      }, 500);
-    }, 5000);
+      }, 400);
+    }, 2000);
   });
 
   // Preview modal handlers
