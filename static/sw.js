@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rohith-books-v2';
+const CACHE_NAME = 'rohith-books-v3';
 const ASSETS_TO_CACHE = [
   '/static/style.css?v=3',
   '/static/script.js?v=3',
@@ -36,6 +36,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Let browser handle file downloads, previews, and exports natively
+  if (
+    url.pathname.startsWith('/download/') ||
+    url.pathname.startsWith('/preview/') ||
+    url.pathname.startsWith('/uploads/') ||
+    url.pathname.startsWith('/admin/export/')
+  ) {
+    return;
+  }
 
   // Network-first strategy with clean cache fallback for static assets
   event.respondWith(

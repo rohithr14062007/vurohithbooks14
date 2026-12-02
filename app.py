@@ -37,7 +37,7 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
-STORAGE_BUCKET = os.environ.get("SUPABASE_STORAGE_BUCKET", "books")
+STORAGE_BUCKET = (os.environ.get("SUPABASE_STORAGE_BUCKET") or "My Files").strip() or "My Files"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app.config.update(
@@ -118,6 +118,36 @@ def remove_storage_file(filename):
         supabase.storage.from_(STORAGE_BUCKET).remove([filename])
     except Exception as e:
         print(f"Warning: Could not remove storage object {filename}: {e}")
+
+
+def download_storage_file(filename):
+    """Download file bytes from STORAGE_BUCKET, falling back to other project buckets if needed."""
+    if not filename or not supabase:
+        raise ValueError("Missing filename or Supabase client.")
+    last_error = None
+    tried = []
+    candidates = [STORAGE_BUCKET, "My Files", "books"]
+    for bucket in candidates:
+        if not bucket or bucket in tried:
+            continue
+        tried.append(bucket)
+        try:
+            return supabase.storage.from_(bucket).download(filename)
+        except Exception as e:
+            last_error = e
+    try:
+        for b in supabase.storage.list_buckets() or []:
+            bname = getattr(b, "name", None) or (b.get("name") if isinstance(b, dict) else None)
+            if not bname or bname in tried:
+                continue
+            tried.append(bname)
+            try:
+                return supabase.storage.from_(bname).download(filename)
+            except Exception as e:
+                last_error = e
+    except Exception:
+        pass
+    raise last_error or FileNotFoundError(f"Object {filename} not found in Supabase storage.")
 
 
 def get_user_by_username(username, raise_on_error=False):
@@ -1034,11 +1064,14 @@ def download_book(book_id):
             return redirect(url_for("home"))
         
         book_data = book.data[0]
-        # Record download
-        supabase.table("download_history").insert({
-            "user_id": session["user_id"],
-            "book_id": book_id,
-        }).execute()
+        # Record download without blocking file delivery if history insert fails
+        try:
+            supabase.table("download_history").insert({
+                "user_id": session["user_id"],
+                "book_id": book_id,
+            }).execute()
+        except Exception as log_err:
+            print(f"Warning: Could not record download history: {log_err}")
 
         download_name = book_data.get("original_name") or book_data["filename"]
         local_path = os.path.join(UPLOAD_FOLDER, book_data["filename"])
@@ -1050,7 +1083,7 @@ def download_book(book_id):
                 download_name=download_name,
             )
 
-        file_data = supabase.storage.from_(STORAGE_BUCKET).download(book_data["filename"])
+        file_data = download_storage_file(book_data["filename"])
         return send_file(
             io.BytesIO(file_data),
             as_attachment=True,
@@ -1092,7 +1125,7 @@ def preview_book(book_id):
         mime = mimetypes.guess_type(book_data.get("original_name") or book_data["filename"])[0] or "application/pdf"
         if os.path.isfile(local_path):
             return send_from_directory(UPLOAD_FOLDER, book_data["filename"], mimetype=mime)
-        file_data = supabase.storage.from_(STORAGE_BUCKET).download(book_data["filename"])
+        file_data = download_storage_file(book_data["filename"])
         return send_file(io.BytesIO(file_data), mimetype=mime)
     except Exception as e:
         return f"Preview error: {e}", 500
@@ -1242,7 +1275,19 @@ def recent_activity_page():
 
 @app.route("/uploads/<path:filename>")
 def served_file(filename):
-    return send_from_directory(UPLOAD_FOLDER, filename)
+    local_path = os.path.join(UPLOAD_FOLDER, filename)
+    if os.path.isfile(local_path):
+        return send_from_directory(UPLOAD_FOLDER, filename)
+    try:
+        file_data = download_storage_file(filename)
+        return send_file(
+            io.BytesIO(file_data),
+            as_attachment=True,
+            download_name=filename,
+            mimetype=mimetypes.guess_type(filename)[0] or "application/octet-stream",
+        )
+    except Exception as e:
+        return f"File not found: {e}", 404
 
 
 @app.route("/manifest.json")

@@ -109,7 +109,7 @@
                         <td>
                           <div class="button-row compact-actions">
                             <button type="button" class="ghost-button small edit-book-trigger" data-book-id="{{ book['id'] }}" data-title="{{ book['title'] }}" data-author="{{ book['author'] }}" data-category-id="{{ book['category_id'] }}" data-description="{{ book['description'] }}">Edit</button>
-                            <a href="{{ url_for('served_file', filename=book['filename']) }}" class="primary-button small" download>Download</a>
+                            <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button small" download>Download</a>
                             <form method="post" action="{{ url_for('delete_book', book_id=book['id']) }}" onsubmit="return confirm('Delete this book?');">
                               <button type="submit" class="secondary-button small danger">Delete</button>
                             </form>
