@@ -102,14 +102,7 @@ function refreshDownloadsPanel() {
         infoDiv.appendChild(strong);
         infoDiv.appendChild(small);
 
-        const dlLink = document.createElement('a');
-        dlLink.href = `/download/${dl.book_id}`;
-        dlLink.setAttribute('download', '');
-        dlLink.className = 'primary-button small';
-        dlLink.textContent = 'Download Again';
-
         li.appendChild(infoDiv);
-        li.appendChild(dlLink);
         ul.appendChild(li);
       });
       container.appendChild(ul);
