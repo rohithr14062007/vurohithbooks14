@@ -1188,12 +1188,25 @@ def served_file(filename):
 
 @app.route("/manifest.json")
 def serve_manifest():
-    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
+    return send_from_directory(
+        os.path.join(BASE_DIR, "static"),
+        "manifest.json",
+        mimetype="application/manifest+json",
+        max_age=0,
+    )
 
 
 @app.route("/sw.js")
 def serve_sw():
-    return send_from_directory("static", "sw.js", mimetype="application/javascript")
+    response = send_from_directory(
+        os.path.join(BASE_DIR, "static"),
+        "sw.js",
+        mimetype="application/javascript",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
 
 
 if __name__ == "__main__":

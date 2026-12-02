@@ -431,7 +431,6 @@ function openForgotPasswordModal() {
   const modal = document.getElementById('forgot-password-modal');
   if (modal) {
     modal.classList.remove('hidden');
-    modal.style.display = 'flex';
   }
 }
 
@@ -439,7 +438,6 @@ function closeForgotPasswordModal() {
   const modal = document.getElementById('forgot-password-modal');
   if (modal) {
     modal.classList.add('hidden');
-    modal.style.display = 'none';
   }
 }
 
@@ -457,34 +455,81 @@ function closeActivityModal() {
 // Register PWA Service Worker & Install Prompt
 let deferredPrompt = null;
 
+function isAppRunningStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function syncInstallButtonState() {
+  const btn = document.getElementById('install-app-btn');
+  const nativeAction = document.getElementById('native-install-action');
+  if (isAppRunningStandalone()) {
+    if (btn) btn.style.display = 'none';
+    if (nativeAction) nativeAction.style.display = 'none';
+    return;
+  }
+  if (nativeAction) {
+    nativeAction.style.display = deferredPrompt ? 'block' : 'none';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', syncInstallButtonState);
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
   const btn = document.getElementById('install-app-btn');
-  if (btn) {
+  if (btn && !isAppRunningStandalone()) {
     btn.style.display = 'inline-flex';
+  }
+  syncInstallButtonState();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  closeInstallAppModal();
+  const btn = document.getElementById('install-app-btn');
+  if (btn) {
+    btn.textContent = '✅ App Installed';
+    btn.disabled = true;
   }
 });
 
-function triggerAppInstall() {
+async function triggerAppInstall() {
   if (deferredPrompt) {
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.then((choiceResult) => {
+    try {
+      await deferredPrompt.prompt();
+      const choiceResult = await deferredPrompt.userChoice;
       if (choiceResult.outcome === 'accepted') {
         console.log('User installed V.U Rohith Books app');
       }
       deferredPrompt = null;
-    });
-  } else {
-    openInstallAppModal();
+      syncInstallButtonState();
+      return;
+    } catch (err) {
+      console.log('Install prompt error:', err);
+    }
+  }
+  openInstallAppModal();
+}
+
+async function triggerNativeInstallFromModal() {
+  if (!deferredPrompt) return;
+  try {
+    await deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    syncInstallButtonState();
+    closeInstallAppModal();
+  } catch (err) {
+    console.log('Native install failed:', err);
   }
 }
 
 function openInstallAppModal() {
   const modal = document.getElementById('install-app-modal');
   if (modal) {
+    syncInstallButtonState();
     modal.classList.remove('hidden');
-    modal.style.display = 'flex';
   }
 }
 
@@ -492,14 +537,23 @@ function closeInstallAppModal() {
   const modal = document.getElementById('install-app-modal');
   if (modal) {
     modal.classList.add('hidden');
-    modal.style.display = 'none';
   }
 }
 
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeInstallAppModal();
+    closeForgotPasswordModal();
+  }
+});
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then((reg) => console.log('PWA Service Worker registered:', reg.scope))
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        console.log('PWA Service Worker registered:', reg.scope);
+        reg.update();
+      })
       .catch((err) => console.log('Service Worker registration failed:', err));
   });
 }

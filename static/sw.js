@@ -1,9 +1,10 @@
-const CACHE_NAME = 'rohith-books-v1';
+const CACHE_NAME = 'rohith-books-v2';
 const ASSETS_TO_CACHE = [
-  '/',
-  '/static/style.css',
-  '/static/script.js',
-  '/static/manifest.json'
+  '/static/style.css?v=3',
+  '/static/script.js?v=3',
+  '/static/manifest.json',
+  '/static/icon-192.png',
+  '/static/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -31,14 +32,16 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
-  // Network-first strategy for dynamic pages/API, fallback to cache
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Network-first strategy with clean cache fallback for static assets
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+        if (response && response.status === 200 && url.pathname.startsWith('/static/')) {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache);
@@ -51,9 +54,11 @@ self.addEventListener('fetch', (event) => {
           if (cachedResponse) {
             return cachedResponse;
           }
-          if (event.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/');
-          }
+          return new Response('Offline - please check your internet connection.', {
+            status: 503,
+            statusText: 'Service Unavailable',
+            headers: { 'Content-Type': 'text/plain' }
+          });
         });
       })
   );
