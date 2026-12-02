@@ -1,7 +1,7 @@
-const CACHE_NAME = 'rohith-books-v3';
+const CACHE_NAME = 'rohith-books-v4';
 const ASSETS_TO_CACHE = [
-  '/static/style.css?v=3',
-  '/static/script.js?v=3',
+  '/static/style.css?v=4',
+  '/static/script.js?v=4',
   '/static/manifest.json',
   '/static/icon-192.png',
   '/static/icon-512.png'

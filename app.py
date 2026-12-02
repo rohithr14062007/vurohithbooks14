@@ -2,12 +2,13 @@ import os
 import random
 import io
 import mimetypes
+import sqlite3
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from supabase import create_client
 
-from flask import Flask, flash, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
@@ -37,7 +38,9 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
+LOCAL_DB_PATH = os.path.join(BASE_DIR, "books.db")
 STORAGE_BUCKET = (os.environ.get("SUPABASE_STORAGE_BUCKET") or "My Files").strip() or "My Files"
+COVER_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app.config.update(
@@ -150,6 +153,202 @@ def download_storage_file(filename):
     raise last_error or FileNotFoundError(f"Object {filename} not found in Supabase storage.")
 
 
+def get_cover_map():
+    """Return mapping of book_id -> storage object path for uploaded book covers."""
+    cover_map = {}
+    if not supabase:
+        return cover_map
+    try:
+        items = supabase.storage.from_(STORAGE_BUCKET).list("covers") or []
+        for item in items:
+            name = item.get("name") if isinstance(item, dict) else getattr(item, "name", "")
+            if not name or not name.startswith("book_"):
+                continue
+            rest = name[5:]
+            bid_str = rest.split("_", 1)[0].split(".", 1)[0]
+            if bid_str.isdigit():
+                cover_map[int(bid_str)] = f"covers/{name}"
+    except Exception:
+        pass
+    return cover_map
+
+
+def remove_book_cover(book_id):
+    """Remove any stored cover image for a book ID from Supabase Storage."""
+    cover_path = get_cover_map().get(book_id)
+    if cover_path:
+        remove_storage_file(cover_path)
+
+
+def upload_book_cover(book_id, cover_file):
+    """Upload a cover image to Supabase Storage under covers/book_<id>_<hex>.<ext>."""
+    if not cover_file or not cover_file.filename or not supabase:
+        return False
+    ext = os.path.splitext(secure_filename(cover_file.filename))[1].lower()
+    if ext not in COVER_EXTENSIONS:
+        return False
+    raw = cover_file.read()
+    if not raw:
+        return False
+    remove_book_cover(book_id)
+    obj_path = f"covers/book_{book_id}_{uuid.uuid4().hex[:8]}{ext}"
+    supabase.storage.from_(STORAGE_BUCKET).upload(
+        obj_path,
+        raw,
+        {
+            "content-type": cover_file.mimetype or mimetypes.guess_type(obj_path)[0] or "image/png",
+            "upsert": "true",
+        },
+    )
+    return True
+
+
+def is_missing_table_error(err):
+    msg = str(err)
+    return "PGRST205" in msg or "42P01" in msg or "does not exist" in msg.lower()
+
+
+def _get_local_conn():
+    conn = sqlite3.connect(LOCAL_DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS book_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            username TEXT,
+            title TEXT NOT NULL,
+            author TEXT,
+            category_name TEXT,
+            notes TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS announcements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            badge TEXT NOT NULL DEFAULT 'Notice',
+            is_pinned INTEGER NOT NULL DEFAULT 1,
+            created_by INTEGER,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS user_book_states (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            book_id INTEGER NOT NULL,
+            is_favorite INTEGER NOT NULL DEFAULT 0,
+            reading_status TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL,
+            UNIQUE (user_id, book_id)
+        );
+        """
+    )
+    return conn
+
+
+def _utc_now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def get_missing_feature_tables():
+    """Return names of optional Supabase feature tables not yet created via supabase_setup.sql."""
+    missing = []
+    if not supabase:
+        return missing
+    for tbl in ("book_requests", "announcements", "user_book_states"):
+        try:
+            supabase.table(tbl).select("id").limit(1).execute()
+        except Exception as e:
+            if is_missing_table_error(e):
+                missing.append(tbl)
+    return missing
+
+
+def get_announcements(limit=10):
+    if supabase:
+        try:
+            res = supabase.table("announcements").select("*").order("is_pinned", desc=True).order("created_at", desc=True).limit(limit).execute()
+            return res.data or []
+        except Exception as e:
+            if not is_missing_table_error(e):
+                print(f"Error getting announcements: {e}")
+    conn = None
+    try:
+        conn = _get_local_conn()
+        rows = conn.execute(
+            "SELECT * FROM announcements ORDER BY is_pinned DESC, id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    except Exception:
+        return []
+    finally:
+        if conn:
+            conn.close()
+
+
+def get_book_requests(user_id=None):
+    if supabase:
+        try:
+            q = supabase.table("book_requests").select("*, users(username, name)")
+            if user_id:
+                q = q.eq("user_id", user_id)
+            res = q.order("created_at", desc=True).execute()
+            items = []
+            for r in res.data or []:
+                u = r.get("users") or {}
+                item = dict(r)
+                item["requester"] = (u.get("name") or u.get("username")) if isinstance(u, dict) else "Student"
+                items.append(item)
+            return items
+        except Exception as e:
+            if not is_missing_table_error(e):
+                print(f"Error getting book requests: {e}")
+    conn = None
+    try:
+        conn = _get_local_conn()
+        if user_id:
+            rows = conn.execute("SELECT * FROM book_requests WHERE user_id = ? ORDER BY id DESC", (user_id,)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM book_requests ORDER BY id DESC").fetchall()
+        return [{**dict(r), "requester": r["username"] or "Student"} for r in rows]
+    except Exception:
+        return []
+    finally:
+        if conn:
+            conn.close()
+
+
+def get_user_book_states(user_id):
+    if not user_id:
+        return {"bookmarks": [], "statuses": {}}
+    rows = []
+    if supabase:
+        try:
+            res = supabase.table("user_book_states").select("book_id, is_favorite, reading_status").eq("user_id", user_id).execute()
+            rows = res.data or []
+        except Exception as e:
+            if not is_missing_table_error(e):
+                print(f"Error getting user book states: {e}")
+            rows = None
+    else:
+        rows = None
+    if rows is None:
+        conn = None
+        try:
+            conn = _get_local_conn()
+            rows = [dict(r) for r in conn.execute("SELECT book_id, is_favorite, reading_status FROM user_book_states WHERE user_id = ?", (user_id,)).fetchall()]
+        except Exception:
+            rows = []
+        finally:
+            if conn:
+                conn.close()
+    bookmarks = [str(r["book_id"]) for r in rows if r.get("is_favorite")]
+    statuses = {str(r["book_id"]): r["reading_status"] for r in rows if r.get("reading_status")}
+    return {"bookmarks": bookmarks, "statuses": statuses}
+
+
 def get_user_by_username(username, raise_on_error=False):
     if not username or not supabase:
         return None
@@ -241,6 +440,7 @@ def get_books(search=None, category_id=None):
         except Exception:
             pass
 
+        cover_map = get_cover_map()
         for book in response.data or []:
             book_item = dict(book)
             book_item["uploader"] = book.get("users", {}).get("username", "Unknown") if isinstance(book.get("users"), dict) else "Unknown"
@@ -249,6 +449,7 @@ def get_books(search=None, category_id=None):
             book_item["review_count"] = len(ratings)
             book_item["avg_rating"] = round(sum(ratings) / len(ratings), 1) if ratings else 0.0
             book_item["download_count"] = dl_data.get(book["id"], 0)
+            book_item["has_cover"] = book["id"] in cover_map
             books.append(book_item)
         
         return books
@@ -267,6 +468,7 @@ def get_book_by_id(book_id):
         book = response.data[0]
         book["uploader"] = book.get("users", {}).get("username", "Unknown") if isinstance(book.get("users"), dict) else "Unknown"
         book["category_name"] = book.get("categories", {}).get("name", "Others") if isinstance(book.get("categories"), dict) else "Others"
+        book["has_cover"] = book_id in get_cover_map()
         try:
             rev_res = supabase.table("reviews").select("rating").eq("book_id", book_id).execute()
             ratings = [r["rating"] for r in (rev_res.data or [])]
@@ -292,8 +494,19 @@ def get_book_reviews(book_id):
     if not supabase:
         return []
     try:
-        res = supabase.table("reviews").select("*").eq("book_id", book_id).order("created_at", desc=True).execute()
-        return res.data or []
+        res = supabase.table("reviews").select("*, users(username, name)").eq("book_id", book_id).order("created_at", desc=True).execute()
+        reviews = []
+        for r in res.data or []:
+            user_info = r.get("users") or {}
+            item = dict(r)
+            item["user_name"] = (
+                r.get("user_name")
+                or (user_info.get("name") if isinstance(user_info, dict) else None)
+                or (user_info.get("username") if isinstance(user_info, dict) else None)
+                or "Student"
+            )
+            reviews.append(item)
+        return reviews
     except Exception as e:
         print(f"Error getting reviews: {e}")
         return []
@@ -433,7 +646,7 @@ def home():
     student_entry = None
     downloaded_book_ids = set()
     
-    if user and not user.get("is_admin"):
+    if user and supabase and not user.get("is_admin"):
         try:
             response = supabase.table("student_entries").select("*").eq("user_id", user["id"]).order("id", desc=True).limit(1).execute()
             student_entry = response.data[0] if response.data else None
@@ -447,6 +660,16 @@ def home():
             print(f"Error getting user downloaded books: {e}")
 
     default_section = section or ("books" if user else "landing")
+    categories = get_categories()
+    announcements = get_announcements(limit=5)
+    my_requests = get_book_requests(user_id=user["id"]) if user else []
+    user_states = get_user_book_states(user["id"]) if user else {"bookmarks": [], "statuses": {}}
+    library_stats = {
+        "total_books": len(books),
+        "total_categories": len(categories),
+        "total_downloads": sum(b.get("download_count", 0) for b in books),
+        "total_reviews": sum(b.get("review_count", 0) for b in books),
+    }
 
     return render_template(
         "index.html",
@@ -456,10 +679,14 @@ def home():
         books=books,
         downloaded_book_ids=downloaded_book_ids,
         student_entry=student_entry,
-        categories=get_categories(),
+        categories=categories,
         selected_category_id=selected_category_id,
         search_term=search_term,
         recent_activity=get_recent_activity(),
+        announcements=announcements,
+        my_requests=my_requests,
+        user_states=user_states,
+        library_stats=library_stats,
         default_section=default_section,
     )
 
@@ -718,12 +945,18 @@ def delete_user_by_id(user_id):
                 os.remove(file_path)
             else:
                 remove_storage_file(book["filename"])
+            remove_book_cover(book["id"])
 
         supabase.table("books").delete().eq("uploaded_by", user_id).execute()
 
     supabase.table("reviews").delete().eq("user_id", user_id).execute()
     supabase.table("download_history").delete().eq("user_id", user_id).execute()
     supabase.table("student_entries").delete().eq("user_id", user_id).execute()
+    for tbl in ("book_requests", "user_book_states"):
+        try:
+            supabase.table(tbl).delete().eq("user_id", user_id).execute()
+        except Exception:
+            pass
     supabase.table("users").delete().eq("id", user_id).execute()
 
 
@@ -881,7 +1114,7 @@ def upload_file():
             others = supabase.table("categories").select("id").eq("name", "Others").execute()
             category_id = others.data[0]["id"] if others.data else None
         
-        supabase.table("books").insert({
+        inserted = supabase.table("books").insert({
             "title": title or os.path.splitext(original_name)[0],
             "filename": filename,
             "original_name": original_name,
@@ -890,6 +1123,13 @@ def upload_file():
             "category_id": category_id,
             "uploaded_by": session["user_id"],
         }).execute()
+
+        cover_file = request.files.get("cover")
+        if cover_file and cover_file.filename and inserted.data:
+            try:
+                upload_book_cover(inserted.data[0]["id"], cover_file)
+            except Exception as cover_err:
+                print(f"Warning: Book uploaded, but cover upload failed: {cover_err}")
         
         flash(f"{title or original_name} uploaded successfully!", "success")
     except Exception as e:
@@ -910,9 +1150,25 @@ def book_details(book_id):
     return render_template(
         "book_details.html",
         book=book,
+        reviews=get_book_reviews(book_id),
         current_user=get_user_by_id(session.get("user_id")),
         logged_in=bool(session.get("user_id")),
     )
+
+
+@app.route("/cover/<int:book_id>")
+def book_cover(book_id):
+    cover_path = get_cover_map().get(book_id)
+    if not cover_path:
+        return "Cover not found", 404
+    try:
+        data = download_storage_file(cover_path)
+        mime = mimetypes.guess_type(cover_path)[0] or "image/png"
+        resp = send_file(io.BytesIO(data), mimetype=mime)
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+    except Exception:
+        return "Cover not found", 404
 
 
 def get_all_reviews():
@@ -946,12 +1202,23 @@ def admin_dashboard():
         flash("You need admin access to view the dashboard.", "error")
         return redirect(url_for("home"))
 
+    book_requests = get_book_requests()
+    announcements = get_announcements(limit=20)
+    missing_tables = get_missing_feature_tables()
+    setup_sql = ""
+    if missing_tables:
+        sql_path = os.path.join(BASE_DIR, "supabase_setup.sql")
+        if os.path.isfile(sql_path):
+            with open(sql_path, encoding="utf-8") as sf:
+                setup_sql = sf.read()
+
     stats = {
         "total_users": len(get_users()),
         "total_books": len(get_books()),
         "total_categories": len(get_categories()),
         "total_downloads": conn_total("downloads"),
         "total_reviews": conn_total("reviews"),
+        "pending_requests": sum(1 for r in book_requests if r.get("status") == "pending"),
     }
 
     return render_template(
@@ -964,6 +1231,10 @@ def admin_dashboard():
         stats=stats,
         recent_activity=get_recent_activity(),
         all_reviews=get_all_reviews(),
+        book_requests=book_requests,
+        announcements=announcements,
+        missing_tables=missing_tables,
+        setup_sql=setup_sql,
     )
 
 
@@ -985,11 +1256,16 @@ def delete_book(book_id):
             # with cascading deletes in Supabase.
             supabase.table("reviews").delete().eq("book_id", book_id).execute()
             supabase.table("download_history").delete().eq("book_id", book_id).execute()
+            try:
+                supabase.table("user_book_states").delete().eq("book_id", book_id).execute()
+            except Exception:
+                pass
             file_path = os.path.join(UPLOAD_FOLDER, book_data["filename"])
             if os.path.exists(file_path):
                 os.remove(file_path)
             else:
                 remove_storage_file(book_data.get("filename"))
+            remove_book_cover(book_id)
             
             supabase.table("books").delete().eq("id", book_id).execute()
             flash(f"{book_data['title']} was removed.", "success")
@@ -1169,10 +1445,237 @@ def edit_book(book_id):
         if category_id:
             payload["category_id"] = int(category_id)
         supabase.table("books").update(payload).eq("id", book_id).execute()
+        cover_file = request.files.get("cover")
+        if cover_file and cover_file.filename:
+            upload_book_cover(book_id, cover_file)
         flash("Book updated successfully.", "success")
     except Exception as e:
         flash(f"Error updating book: {e}", "error")
     return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/delete-review/<int:review_id>", methods=["POST"])
+def admin_delete_review(review_id):
+    if not session.get("is_admin"):
+        flash("Unauthorized", "error")
+        return redirect(url_for("home"))
+    try:
+        supabase.table("reviews").delete().eq("id", review_id).execute()
+        flash("Review deleted successfully.", "success")
+    except Exception as e:
+        flash(f"Error deleting review: {e}", "error")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/request-book", methods=["POST"])
+def submit_book_request():
+    if not session.get("user_id"):
+        flash("Please log in to request a book.", "error")
+        return redirect(url_for("home"))
+    title = request.form.get("title", "").strip()
+    author = request.form.get("author", "").strip()
+    category_name = request.form.get("category_name", "").strip() or "Others"
+    notes = request.form.get("notes", "").strip()
+    if not title:
+        flash("Please enter the requested book title.", "error")
+        return redirect(url_for("home", section="requests"))
+
+    payload = {
+        "user_id": session["user_id"],
+        "title": title,
+        "author": author or None,
+        "category_name": category_name,
+        "notes": notes or None,
+        "status": "pending",
+    }
+    saved_to_supabase = False
+    if supabase:
+        try:
+            supabase.table("book_requests").insert(payload).execute()
+            saved_to_supabase = True
+        except Exception as e:
+            if not is_missing_table_error(e):
+                flash(f"Error submitting book request: {e}", "error")
+                return redirect(url_for("home", section="requests"))
+    if not saved_to_supabase:
+        conn = _get_local_conn()
+        try:
+            with conn:
+                conn.execute(
+                    "INSERT INTO book_requests (user_id, username, title, author, category_name, notes, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (session["user_id"], session.get("username", "Student"), title, author, category_name, notes, "pending", _utc_now_iso()),
+                )
+        finally:
+            conn.close()
+    flash(f"Request for '{title}' submitted! The Admin will review it soon.", "success")
+    return redirect(url_for("home", section="requests"))
+
+
+@app.route("/admin/request-status/<int:req_id>", methods=["POST"])
+def admin_update_request_status(req_id):
+    if not session.get("is_admin"):
+        flash("Unauthorized", "error")
+        return redirect(url_for("home"))
+    action = request.form.get("status", "fulfilled").strip().lower()
+    if action not in {"pending", "fulfilled", "dismissed", "delete"}:
+        action = "fulfilled"
+    handled_remote = False
+    if supabase:
+        try:
+            if action == "delete":
+                supabase.table("book_requests").delete().eq("id", req_id).execute()
+            else:
+                supabase.table("book_requests").update({"status": action}).eq("id", req_id).execute()
+            handled_remote = True
+        except Exception as e:
+            if not is_missing_table_error(e):
+                flash(f"Error updating request: {e}", "error")
+                return redirect(url_for("admin_dashboard"))
+    if not handled_remote:
+        conn = _get_local_conn()
+        try:
+            with conn:
+                if action == "delete":
+                    conn.execute("DELETE FROM book_requests WHERE id = ?", (req_id,))
+                else:
+                    conn.execute("UPDATE book_requests SET status = ? WHERE id = ?", (action, req_id))
+        finally:
+            conn.close()
+    flash("Book request updated.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/announcement", methods=["POST"])
+def admin_create_announcement():
+    if not session.get("is_admin"):
+        flash("Unauthorized", "error")
+        return redirect(url_for("home"))
+    title = request.form.get("title", "").strip()
+    message = request.form.get("message", "").strip()
+    badge = request.form.get("badge", "Notice").strip() or "Notice"
+    is_pinned = request.form.get("is_pinned") in {"on", "true", "1", "yes"}
+    if not title or not message:
+        flash("Title and message are required for an announcement.", "error")
+        return redirect(url_for("admin_dashboard"))
+    saved_remote = False
+    if supabase:
+        try:
+            supabase.table("announcements").insert({
+                "title": title,
+                "message": message,
+                "badge": badge,
+                "is_pinned": is_pinned,
+                "created_by": session.get("user_id"),
+            }).execute()
+            saved_remote = True
+        except Exception as e:
+            if not is_missing_table_error(e):
+                flash(f"Error posting announcement: {e}", "error")
+                return redirect(url_for("admin_dashboard"))
+    if not saved_remote:
+        conn = _get_local_conn()
+        try:
+            with conn:
+                conn.execute(
+                    "INSERT INTO announcements (title, message, badge, is_pinned, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (title, message, badge, 1 if is_pinned else 0, session.get("user_id"), _utc_now_iso()),
+                )
+        finally:
+            conn.close()
+    flash("Library announcement posted!", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/announcement/delete/<int:ann_id>", methods=["POST"])
+def admin_delete_announcement(ann_id):
+    if not session.get("is_admin"):
+        flash("Unauthorized", "error")
+        return redirect(url_for("home"))
+    handled_remote = False
+    if supabase:
+        try:
+            supabase.table("announcements").delete().eq("id", ann_id).execute()
+            handled_remote = True
+        except Exception as e:
+            if not is_missing_table_error(e):
+                flash(f"Error deleting announcement: {e}", "error")
+                return redirect(url_for("admin_dashboard"))
+    if not handled_remote:
+        conn = _get_local_conn()
+        try:
+            with conn:
+                conn.execute("DELETE FROM announcements WHERE id = ?", (ann_id,))
+        finally:
+            conn.close()
+    flash("Announcement removed.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/api/user-book-states", methods=["GET", "POST"])
+def api_user_book_states():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+
+    if request.method == "GET":
+        return jsonify(get_user_book_states(user_id))
+
+    data = request.get_json(silent=True) or {}
+    book_id = data.get("book_id")
+    if not book_id:
+        return jsonify({"error": "book_id required"}), 400
+    book_id = int(book_id)
+
+    current = get_user_book_states(user_id)
+    is_fav = str(book_id) in current["bookmarks"]
+    status = current["statuses"].get(str(book_id), "")
+
+    if "is_favorite" in data:
+        is_fav = bool(data["is_favorite"])
+    if "reading_status" in data:
+        candidate = str(data["reading_status"] or "").strip().lower()
+        status = candidate if candidate in {"", "reading", "completed", "want"} else status
+
+    saved_remote = False
+    if supabase:
+        try:
+            existing = supabase.table("user_book_states").select("id").eq("user_id", user_id).eq("book_id", book_id).execute()
+            if existing.data:
+                supabase.table("user_book_states").update({
+                    "is_favorite": is_fav,
+                    "reading_status": status,
+                    "updated_at": _utc_now_iso(),
+                }).eq("id", existing.data[0]["id"]).execute()
+            else:
+                supabase.table("user_book_states").insert({
+                    "user_id": user_id,
+                    "book_id": book_id,
+                    "is_favorite": is_fav,
+                    "reading_status": status,
+                }).execute()
+            saved_remote = True
+        except Exception as e:
+            if not is_missing_table_error(e):
+                return jsonify({"error": str(e)}), 500
+
+    if not saved_remote:
+        conn = _get_local_conn()
+        try:
+            with conn:
+                conn.execute(
+                    """
+                    INSERT INTO user_book_states (user_id, book_id, is_favorite, reading_status, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id, book_id) DO UPDATE SET
+                        is_favorite = excluded.is_favorite,
+                        reading_status = excluded.reading_status,
+                        updated_at = excluded.updated_at
+                    """,
+                    (user_id, book_id, 1 if is_fav else 0, status, _utc_now_iso()),
+                )
+        finally:
+            conn.close()
+    return jsonify(get_user_book_states(user_id))
 
 
 @app.route("/admin/add-category", methods=["POST"])

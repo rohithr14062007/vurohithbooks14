@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='3') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='3') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='4') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='4') }}"></script>
   </head>
   <body class="details-page-body">
     <div class="page-shell detail-shell">
@@ -54,46 +54,64 @@
 
       <main class="detail-panel">
         <div class="detail-card">
-          <div class="detail-meta-row">
-            <div class="card-badges">
-              <span class="tag">{{ book['category_name'] or 'General' }}</span>
-              {% if book['avg_rating'] and book['avg_rating'] > 0 %}
-                <span class="rating-badge">⭐ {{ book['avg_rating'] }} / 5.0 ({{ book['review_count'] }} {{ 'review' if book['review_count'] == 1 else 'reviews' }})</span>
+          <div class="book-details-hero">
+            <div class="book-details-cover book-cover-frame detail-cover-frame">
+              {% if book['has_cover'] %}
+                <img src="{{ url_for('book_cover', book_id=book['id']) }}" alt="{{ book['title'] }} cover" class="book-cover-img" />
+              {% else %}
+                <div class="book-cover-art cover-theme-{{ (book['id'] or 0) % 5 }}">
+                  <span class="cover-spine"></span>
+                  <span class="cover-edition">{{ book['category_name'] or 'General' }}</span>
+                  <strong class="cover-title">{{ book['title'] }}</strong>
+                  <span class="cover-author">{{ book['author'] or 'Unknown Author' }}</span>
+                </div>
               {% endif %}
             </div>
-            <span class="section-badge">Uploaded {{ book['uploaded_at'][:10] if book['uploaded_at'] else '—' }}</span>
-          </div>
+            <div class="detail-hero-info" style="flex: 1; min-width: 0;">
+              <div class="detail-meta-row">
+                <div class="card-badges">
+                  <span class="tag">{{ book['category_name'] or 'General' }}</span>
+                  {% if book['avg_rating'] and book['avg_rating'] > 0 %}
+                    <span class="rating-badge">⭐ {{ book['avg_rating'] }} / 5.0 ({{ book['review_count'] }} {{ 'review' if book['review_count'] == 1 else 'reviews' }})</span>
+                  {% endif %}
+                  <span class="dl-badge">📥 {{ book['download_count'] or 0 }} downloads</span>
+                </div>
+                <span class="section-badge">Uploaded {{ book['uploaded_at'][:10] if book['uploaded_at'] else '—' }}</span>
+              </div>
 
-          <h2>{{ book['title'] }}</h2>
+              <h2>{{ book['title'] }}</h2>
 
-          <div class="detail-info-grid">
-            <div>
-              <p class="detail-label">Author</p>
-              <p class="detail-value">{{ book['author'] or 'Unknown Author' }}</p>
-            </div>
-            <div>
-              <p class="detail-label">Category</p>
-              <p class="detail-value">{{ book['category_name'] or 'General' }}</p>
-            </div>
-            <div>
-              <p class="detail-label">Uploaded by</p>
-              <p class="detail-value">{{ book['uploader'] or 'admin' }}</p>
-            </div>
-            <div>
-              <p class="detail-label">File</p>
-              <p class="detail-value">{{ book['original_name'] }}</p>
-            </div>
-          </div>
+              <div class="detail-info-grid">
+                <div>
+                  <p class="detail-label">Author</p>
+                  <p class="detail-value">{{ book['author'] or 'Unknown Author' }}</p>
+                </div>
+                <div>
+                  <p class="detail-label">Category</p>
+                  <p class="detail-value">{{ book['category_name'] or 'General' }}</p>
+                </div>
+                <div>
+                  <p class="detail-label">Uploaded by</p>
+                  <p class="detail-value">{{ book['uploader'] or 'admin' }}</p>
+                </div>
+                <div>
+                  <p class="detail-label">File</p>
+                  <p class="detail-value">{{ book['original_name'] }}</p>
+                </div>
+              </div>
 
-          <div class="detail-description">
-            <p class="detail-label">Description</p>
-            <p>{{ book['description'] or 'No description available for this book.' }}</p>
-          </div>
+              <div class="detail-description">
+                <p class="detail-label">Description</p>
+                <p>{{ book['description'] or 'No description available for this book.' }}</p>
+              </div>
 
-          <div class="detail-actions">
-            <button type="button" class="ghost-button preview-trigger" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">👁️ Preview Book</button>
-            <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button" download>Download Book</a>
-            <a href="{{ url_for('home') }}" class="secondary-button">Back to Library</a>
+              <div class="detail-actions">
+                <button type="button" class="ghost-button preview-trigger" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">👁️ Preview Book</button>
+                <a href="{{ url_for('download_book', book_id=book['id']) }}" class="primary-button" download>📥 Download Book</a>
+                <button type="button" class="ghost-button share-book-btn" data-book-id="{{ book['id'] }}" data-book-title="{{ book['title'] }}">🔗 Share</button>
+                <a href="{{ url_for('home') }}" class="secondary-button">Back to Library</a>
+              </div>
+            </div>
           </div>
         </div>
 

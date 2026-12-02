@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='3') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='3') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='4') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='4') }}"></script>
   </head>
   <body>
     <div class="page-shell admin-shell">
@@ -47,6 +47,21 @@
       {% endwith %}
 
       <main class="admin-main">
+        {% if missing_tables %}
+          <div class="sql-setup-banner">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div>
+                <strong>☁️ Enable Supabase Cloud Sync for New Features</strong>
+                <p style="margin: 4px 0 0; font-size: 0.88rem; color: var(--muted);">
+                  Missing Supabase table(s): <code>{{ missing_tables | join(', ') }}</code>. Currently using temporary local fallback. Run <code>supabase_setup.sql</code> once in your Supabase SQL Editor for permanent cloud sync across Render/Railway.
+                </p>
+              </div>
+              <button type="button" class="secondary-button small" onclick="copySetupSql()">📋 Copy SQL</button>
+            </div>
+            <textarea id="setup-sql-text" readonly rows="4" style="margin-top: 10px; font-family: monospace; font-size: 0.78rem; min-height: 90px;">{{ setup_sql }}</textarea>
+          </div>
+        {% endif %}
+
         <section class="stats-grid">
           <div class="stat-card">
             <span>Total Users</span>
@@ -68,11 +83,17 @@
             <span>Total Reviews</span>
             <strong>{{ stats['total_reviews'] }}</strong>
           </div>
+          <div class="stat-card">
+            <span>Book Requests</span>
+            <strong>{{ stats['pending_requests'] }}</strong>
+          </div>
         </section>
 
         <nav class="admin-tabs" aria-label="Admin sections">
           <button type="button" class="admin-tab active" data-target="inventory-tab">Book Inventory</button>
           <button type="button" class="admin-tab" data-target="upload-tab">Upload</button>
+          <button type="button" class="admin-tab" data-target="requests-tab">Requests ({{ stats['pending_requests'] }})</button>
+          <button type="button" class="admin-tab" data-target="notices-tab">Notice Board</button>
           <button type="button" class="admin-tab" data-target="categories-tab">Categories</button>
           <button type="button" class="admin-tab" data-target="students-tab">Student Details</button>
           <button type="button" class="admin-tab" data-target="users-tab">Users</button>
@@ -151,11 +172,120 @@
                 <textarea name="description" rows="4" placeholder="Optional short description"></textarea>
               </label>
               <label>
-                <span>Choose file</span>
+                <span>Choose Book File (PDF / eBook)</span>
                 <input type="file" name="file" required />
+              </label>
+              <label>
+                <span>Book Cover Image (Optional - PNG / JPG / WEBP)</span>
+                <input type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" />
               </label>
               <button type="submit" class="primary-button">Upload</button>
             </form>
+          </div>
+        </section>
+
+        <section id="requests-tab" class="admin-panel">
+          <div class="panel-inner">
+            <div class="section-header">
+              <h2>Student Book Requests</h2>
+              <span class="section-badge">{{ book_requests|length }} total</span>
+            </div>
+            {% if book_requests %}
+              <div class="table-wrap">
+                <table class="student-table">
+                  <thead>
+                    <tr>
+                      <th>Requested Book</th>
+                      <th>Author</th>
+                      <th>Requested By</th>
+                      <th>Notes</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for req in book_requests %}
+                      <tr>
+                        <td><strong>{{ req['title'] }}</strong><br /><small style="color: var(--muted);">{{ req['category_name'] or 'Others' }}</small></td>
+                        <td>{{ req['author'] or 'Any' }}</td>
+                        <td>{{ req['requester'] or 'Student' }}</td>
+                        <td>{{ req['notes'] or '—' }}</td>
+                        <td><span class="request-status-badge status-{{ req['status'] or 'pending' }}">{{ (req['status'] or 'pending')|title }}</span></td>
+                        <td>
+                          <div class="button-row compact-actions">
+                            <form method="post" action="{{ url_for('admin_update_request_status', req_id=req['id']) }}">
+                              <input type="hidden" name="status" value="fulfilled" />
+                              <button type="submit" class="primary-button small">✓ Fulfilled</button>
+                            </form>
+                            <form method="post" action="{{ url_for('admin_update_request_status', req_id=req['id']) }}">
+                              <input type="hidden" name="status" value="dismissed" />
+                              <button type="submit" class="ghost-button small">Dismiss</button>
+                            </form>
+                            <form method="post" action="{{ url_for('admin_update_request_status', req_id=req['id']) }}" onsubmit="return confirm('Delete this request?');">
+                              <input type="hidden" name="status" value="delete" />
+                              <button type="submit" class="secondary-button small danger">Delete</button>
+                            </form>
+                          </div>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="empty-state">No student book requests yet.</p>
+            {% endif %}
+          </div>
+        </section>
+
+        <section id="notices-tab" class="admin-panel">
+          <div class="panel-inner">
+            <h2>Library Notice Board</h2>
+            <form method="post" action="{{ url_for('admin_create_announcement') }}" class="stacked-form" style="margin-bottom: 26px;">
+              <div class="details-grid">
+                <label>
+                  <span>Announcement Title *</span>
+                  <input type="text" name="title" placeholder="e.g., Semester Exam Guides Added!" required />
+                </label>
+                <label>
+                  <span>Badge Type</span>
+                  <select name="badge">
+                    <option value="Notice">Notice</option>
+                    <option value="New Arrival">New Arrival</option>
+                    <option value="Important">Important</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                <span>Message *</span>
+                <textarea name="message" rows="3" placeholder="Write announcement details shown to all visitors and students..." required></textarea>
+              </label>
+              <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                <input type="checkbox" name="is_pinned" checked style="width: auto;" />
+                <span>Pin notice to top of home page</span>
+              </label>
+              <button type="submit" class="primary-button">📢 Post Announcement</button>
+            </form>
+
+            <h3 style="margin-bottom: 12px;">Active Announcements</h3>
+            {% if announcements %}
+              <div class="admin-list">
+                {% for ann in announcements %}
+                  <div class="admin-item compact">
+                    <div>
+                      <span class="notice-badge badge-{{ (ann['badge'] or 'Notice')|slugify }}">{{ ann['badge'] or 'Notice' }}</span>
+                      <h3 style="margin-top: 6px;">{{ ann['title'] }}</h3>
+                      <p>{{ ann['message'] }}</p>
+                    </div>
+                    <form method="post" action="{{ url_for('admin_delete_announcement', ann_id=ann['id']) }}" onsubmit="return confirm('Delete this announcement?');">
+                      <button type="submit" class="secondary-button small danger">Delete</button>
+                    </form>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="empty-state">No announcements posted yet.</p>
+            {% endif %}
           </div>
         </section>
 
@@ -287,6 +417,7 @@
                       <th>Rating</th>
                       <th>Review Comment</th>
                       <th>Date</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -296,7 +427,12 @@
                         <td>{{ r['book_title'] }}</td>
                         <td><span class="rating-badge">⭐ {{ r['rating'] }}/5</span></td>
                         <td>{{ r['comment'] or 'No written review' }}</td>
-                        <td>{{ r['created_at'] or '—' }}</td>
+                        <td>{{ r['created_at'][:10] if r['created_at'] else '—' }}</td>
+                        <td>
+                          <form method="post" action="{{ url_for('admin_delete_review', review_id=r['id']) }}" onsubmit="return confirm('Delete this review?');">
+                            <button type="submit" class="secondary-button small danger">Delete</button>
+                          </form>
+                        </td>
                       </tr>
                     {% endfor %}
                   </tbody>
@@ -318,7 +454,7 @@
           <button type="button" class="modal-close" id="close-edit-modal" aria-label="Close modal">&times;</button>
         </div>
         <div class="modal-body">
-          <form id="edit-book-form" method="post" action="" class="stacked-form">
+          <form id="edit-book-form" method="post" action="" enctype="multipart/form-data" class="stacked-form">
             <label>
               <span>Title</span>
               <input type="text" id="edit-book-title" name="title" required />
@@ -338,6 +474,10 @@
             <label>
               <span>Description</span>
               <textarea id="edit-book-description" name="description" rows="4"></textarea>
+            </label>
+            <label>
+              <span>Replace / Upload Cover Image (Optional)</span>
+              <input type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" />
             </label>
             <button type="submit" class="primary-button">Save Changes</button>
           </form>

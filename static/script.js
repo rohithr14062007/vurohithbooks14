@@ -58,6 +58,63 @@ function showSection(id) {
   }
 }
 
+function showToast(message) {
+  let toast = document.getElementById('app-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-toast';
+    toast.className = 'app-toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('visible');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => {
+    toast.classList.remove('visible');
+  }, 2600);
+}
+
+function shareBook(bookId, title) {
+  const url = `${window.location.origin}/book/${bookId}`;
+  const shareTitle = title || 'V.U Rohith Books';
+  if (navigator.share) {
+    navigator.share({
+      title: shareTitle,
+      text: `Check out "${shareTitle}" on V.U Rohith Books:`,
+      url: url,
+    }).catch(() => {});
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url)
+      .then(() => showToast('📋 Book link copied to clipboard!'))
+      .catch(() => showToast(url));
+  } else {
+    showToast(url);
+  }
+}
+
+function copySetupSql() {
+  const box = document.getElementById('setup-sql-text');
+  if (!box) return;
+  box.select();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(box.value)
+      .then(() => showToast('📋 SQL copied! Paste in Supabase SQL Editor.'))
+      .catch(() => document.execCommand('copy'));
+  } else {
+    document.execCommand('copy');
+    showToast('📋 SQL copied!');
+  }
+}
+
+function syncBookStateToServer(bookId, payload) {
+  if (document.body.dataset.loggedIn !== 'true') return;
+  fetch('/api/user-book-states', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ book_id: Number(bookId), ...payload }),
+  }).catch(() => {});
+}
+
 function getBookmarks() {
   try {
     return JSON.parse(localStorage.getItem('vurohith_bookmarks') || '[]');
@@ -74,14 +131,18 @@ function saveBookmarks(bookmarks) {
 
 function toggleBookmark(bookId) {
   let bookmarks = getBookmarks();
-  const index = bookmarks.indexOf(bookId.toString());
+  const bidStr = bookId.toString();
+  const index = bookmarks.indexOf(bidStr);
+  const isFav = index < 0;
   if (index >= 0) {
     bookmarks.splice(index, 1);
   } else {
-    bookmarks.push(bookId.toString());
+    bookmarks.push(bidStr);
   }
   saveBookmarks(bookmarks);
   updateBookmarkUI();
+  syncBookStateToServer(bookId, { is_favorite: isFav });
+  showToast(isFav ? '❤️ Saved to Favorites (Synced)' : 'Removed from Favorites');
 }
 
 function updateBookmarkUI() {
@@ -109,6 +170,7 @@ function renderFavorites() {
     const bid = card.dataset.bookId;
     if (bookmarks.includes(bid.toString())) {
       const clone = card.cloneNode(true);
+      clone.style.display = '';
       const bookmarkBtn = clone.querySelector('.bookmark-btn');
       if (bookmarkBtn) {
         bookmarkBtn.addEventListener('click', () => {
@@ -121,6 +183,12 @@ function renderFavorites() {
         previewBtn.addEventListener('click', () => {
           const title = previewBtn.dataset.bookTitle || 'Book';
           openPreviewModal(bid, title);
+        });
+      }
+      const shareBtn = clone.querySelector('.share-book-btn');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', () => {
+          shareBook(shareBtn.dataset.bookId, shareBtn.dataset.bookTitle);
         });
       }
       favContainer.appendChild(clone);
@@ -213,12 +281,34 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Hydrate server-synced bookmarks & reading statuses when logged in
+  if (document.body.dataset.loggedIn === 'true' && document.body.dataset.userStates) {
+    try {
+      const serverStates = JSON.parse(document.body.dataset.userStates);
+      if (Array.isArray(serverStates.bookmarks)) {
+        saveBookmarks(serverStates.bookmarks.map(String));
+      }
+      if (serverStates.statuses && typeof serverStates.statuses === 'object') {
+        localStorage.setItem('vurohith_reading_status', JSON.stringify(serverStates.statuses));
+      }
+    } catch (e) {}
+  }
+
   // Bookmark initialization & event handlers
   updateBookmarkUI();
   document.querySelectorAll('.bookmark-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleBookmark(btn.dataset.bookId);
+    });
+  });
+
+  // Share button handlers
+  document.querySelectorAll('.share-book-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      shareBook(btn.dataset.bookId, btn.dataset.bookTitle);
     });
   });
 
@@ -341,6 +431,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       localStorage.setItem('vurohith_reading_status', JSON.stringify(statuses));
       updateReadingStatusUI();
+      syncBookStateToServer(bid, { reading_status: val });
+      showToast(val ? '📖 Reading status synced!' : 'Reading status cleared');
     });
   });
 
