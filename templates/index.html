@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='5') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='5') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='6') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='6') }}"></script>
   </head>
   <body class="{% if logged_in %}logged-in{% endif %} {% if owner_logged %}owner-logged{% endif %}" data-default-section="{{ default_section }}" data-logged-in="{{ 'true' if logged_in else 'false' }}" data-user-states='{{ (user_states or {"bookmarks": [], "statuses": {}}) | tojson }}'>
     <div class="page-shell">
@@ -35,7 +35,11 @@
             </div>
           </div>
           {% if logged_in %}
-            <span class="user-pill">{{ current_user['username'] }} ({{ current_user['role'] }})</span>
+            <a href="{{ url_for('settings_page') }}" class="profile-pill-link" title="View Profile & Settings">
+              <span class="mini-avatar">{{ ((current_user['name'] if current_user and current_user['name'] else current_user['username'])[:2])|upper }}</span>
+              <span>{{ current_user['name'] if (current_user and current_user['name']) else current_user['username'] }}</span>
+              <small>{{ 'Student' if current_user['role'] == 'student' else 'Visitor' }}</small>
+            </a>
           {% endif %}
         </div>
 
@@ -414,9 +418,30 @@
 
         <section id="entry" class="panel">
           <div class="panel-inner">
+            {% if current_user %}
+              {% set v_name = current_user['name'] or current_user['username'] %}
+              <div class="profile-summary-banner" style="margin-bottom: 24px;">
+                <div class="profile-avatar-circle">{{ v_name[:2]|upper }}</div>
+                <div class="profile-summary-meta">
+                  <div class="profile-summary-title-row">
+                    <h2 style="margin: 0;">{{ v_name }}</h2>
+                    <span class="role-badge user">{{ '🎓 Verified Student' if current_user['role'] == 'student' else '🪪 Library Visitor' }}</span>
+                  </div>
+                  <p class="profile-summary-sub">
+                    @{{ current_user['username'] }} • {{ current_user['email'] }}
+                    {% if current_user['phone'] %} • {{ current_user['phone'] }}{% endif %}
+                    • {{ downloaded_book_ids|length }} Download{{ '' if downloaded_book_ids|length == 1 else 's' }}
+                  </p>
+                </div>
+                <div class="button-row" style="margin-left: auto;">
+                  <a href="{{ url_for('settings_page') }}" class="secondary-button small">⚙️ Edit Profile</a>
+                  <button type="button" class="primary-button small" onclick="openIdCardModal('{{ v_name }}', '{{ student_entry['student_no'] if student_entry else '784912' }}', '{{ (student_entry['institution_name'] if student_entry else '') or 'V.U Rohith Digital Library' }}', '{{ (student_entry['phone1'] if student_entry else '') or (current_user['phone'] or '—') }}')">🪪 View Digital Pass</button>
+                </div>
+              </div>
+            {% endif %}
+
             <div class="section-header" style="margin-bottom: 20px;">
-              <h2>Student Entry Form</h2>
-              <button type="button" class="primary-button small" onclick="openIdCardModal('{{ current_user['name'] if (current_user and current_user['name']) else 'Student Visitor' }}', '{{ student_entry['student_no'] if student_entry else '784912' }}', '{{ (student_entry['institution_name'] if student_entry else '') or 'V.U Rohith Digital Library' }}', '{{ (student_entry['phone1'] if student_entry else '') or '9876543210' }}')">🪪 Preview Digital Visitor Pass / ID Card</button>
+              <h2>Visitor Registration &amp; Entry Details</h2>
             </div>
             <form method="post" action="{{ url_for('submit_details') }}" class="stacked-form">
               <div class="details-section">
@@ -592,44 +617,7 @@
       </div>
     </div>
 
-    <!-- Digital Student Visitor Pass ID Card Modal -->
-    <div id="idcard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal-box idcard-modal-box">
-        <div class="modal-header">
-          <h3>Digital Visitor Pass / Student ID Card</h3>
-          <button type="button" class="modal-close" onclick="closeIdCardModal()">&times;</button>
-        </div>
-        <div class="modal-body idcard-modal-body">
-          <div class="id-card-preview" id="id-card-printable">
-            <div class="id-card-header">
-              <div class="id-card-logo">V.U</div>
-              <div>
-                <h4>V.U ROHITH BOOKS</h4>
-                <p>DIGITAL LIBRARY VISITOR PASS</p>
-              </div>
-            </div>
-            <div class="id-card-body">
-              <div class="id-photo-placeholder">👤</div>
-              <div class="id-card-details">
-                <p class="id-name" id="card-student-name">Student Name</p>
-                <p class="id-no-badge">ID: <strong id="card-student-no">000000</strong></p>
-                <p><strong>Institution:</strong> <span id="card-institution">Library Member</span></p>
-                <p><strong>Contact:</strong> <span id="card-phone">—</span></p>
-                <p><strong>Status:</strong> <span class="tag-status">Verified Visitor</span></p>
-              </div>
-            </div>
-            <div class="id-card-footer">
-              <div class="barcode-graphic">||| | |||| | ||| |||| | |||</div>
-              <p>Authorized Digital Pass • V.U Rohith Digital Library</p>
-            </div>
-          </div>
-          <div class="idcard-actions">
-            <button type="button" class="primary-button" onclick="window.print()">🖨️ Print / Save Pass</button>
-            <button type="button" class="secondary-button" onclick="closeIdCardModal()">Close</button>
-          </div>
-        </div>
-      </div>
-    </div>
+{% include '_idcard_modal.html' %}
 
     <!-- Forgot Password Modal -->
     <div id="forgot-password-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="forgot-modal-title">

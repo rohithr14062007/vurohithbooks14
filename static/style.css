@@ -1346,14 +1346,52 @@ body.owner-logged .owner-section {
 }
 
 .id-photo-placeholder {
-  width: 72px;
-  height: 84px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px dashed rgba(255, 255, 255, 0.3);
-  border-radius: 10px;
+  width: 76px;
+  height: 88px;
+  background: linear-gradient(145deg, rgba(99, 102, 241, 0.35), rgba(56, 189, 248, 0.25));
+  border: 1.5px solid rgba(165, 180, 252, 0.45);
+  border-radius: 14px;
   display: grid;
   place-items: center;
-  font-size: 2.2rem;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.id-pass-verified {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.id-barcode-bars {
+  height: 22px;
+  width: 72%;
+  margin: 0 auto 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.88) 0px,
+    rgba(226, 232, 240, 0.88) 2px,
+    transparent 2px,
+    transparent 4px,
+    rgba(226, 232, 240, 0.88) 4px,
+    rgba(226, 232, 240, 0.88) 7px,
+    transparent 7px,
+    transparent 9px,
+    rgba(226, 232, 240, 0.88) 9px,
+    rgba(226, 232, 240, 0.88) 10px,
+    transparent 10px,
+    transparent 14px
+  );
 }
 
 .id-card-details p {
@@ -2407,7 +2445,135 @@ body.light-theme .shelf-book-card {
     align-items: flex-start;
     gap: 8px;
   }
+
+  .profile-summary-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
+
+/* ==========================================
+   STANDARD ADMIN & VISITOR PROFILES
+   ========================================== */
+.profile-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--stroke);
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.profile-pill-link:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.profile-pill-link.is-admin {
+  border-color: rgba(124, 58, 237, 0.45);
+  background: rgba(124, 58, 237, 0.14);
+}
+
+.profile-pill-link small {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.profile-pill-link.is-admin small {
+  background: rgba(124, 58, 237, 0.35);
+  color: #ddd6fe;
+}
+
+.mini-avatar,
+.profile-avatar-sm,
+.profile-avatar-circle {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  flex-shrink: 0;
+}
+
+.mini-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.72rem;
+}
+
+.profile-avatar-sm {
+  width: 40px;
+  height: 40px;
+  font-size: 0.88rem;
+}
+
+.profile-avatar-circle {
+  width: 64px;
+  height: 64px;
+  font-size: 1.35rem;
+  box-shadow: 0 10px 24px rgba(2, 132, 199, 0.35);
+}
+
+.mini-avatar.admin,
+.profile-avatar-sm.admin,
+.profile-avatar-circle.admin {
+  background: linear-gradient(135deg, #7c3aed, #ec4899);
+  box-shadow: 0 10px 24px rgba(124, 58, 237, 0.38);
+}
+
+.profile-summary-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  margin-bottom: 24px;
+  border-radius: 20px;
+  border: 1px solid var(--stroke);
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.08), rgba(56, 189, 248, 0.06));
+}
+
+.profile-summary-banner.is-admin {
+  border-color: rgba(124, 58, 237, 0.35);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(56, 189, 248, 0.06));
+}
+
+.profile-summary-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-summary-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.profile-summary-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+body.light-theme .profile-summary-banner,
+body.light-theme .profile-pill-link {
+  background: rgba(255, 255, 255, 0.85);
+}
+
 
 
 

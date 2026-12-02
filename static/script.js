@@ -505,7 +505,17 @@ function openIdCardModal(name, no, inst, phone) {
   const modal = document.getElementById('idcard-modal');
   if (!modal) return;
 
-  if (name) document.getElementById('card-student-name').textContent = name;
+  if (name) {
+    document.getElementById('card-student-name').textContent = name;
+    const avatarEl = document.getElementById('card-avatar-initials');
+    if (avatarEl) {
+      const parts = String(name).trim().split(/\s+/);
+      const initials = parts.length >= 2
+        ? (parts[0][0] + parts[1][0]).toUpperCase()
+        : String(name).trim().slice(0, 2).toUpperCase();
+      avatarEl.textContent = initials || 'VU';
+    }
+  }
   if (no) document.getElementById('card-student-no').textContent = no;
   if (inst) document.getElementById('card-institution').textContent = inst;
   if (phone) document.getElementById('card-phone').textContent = phone;

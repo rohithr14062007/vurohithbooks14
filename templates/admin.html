@@ -14,18 +14,25 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='5') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='5') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='6') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='6') }}"></script>
   </head>
   <body>
     <div class="page-shell admin-shell">
       <header class="topbar">
-        <div class="brand-block">
-          <div class="brand-mark">A</div>
-          <div>
-            <p class="eyebrow">Control panel</p>
-            <h1>Admin Dashboard</h1>
+        <div class="brand-group" style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <div class="brand-block">
+            <div class="brand-mark">A</div>
+            <div>
+              <p class="eyebrow">Control panel</p>
+              <h1>Admin Dashboard</h1>
+            </div>
           </div>
+          <a href="{{ url_for('settings_page') }}" class="profile-pill-link is-admin" title="View Admin Profile & Settings">
+            <span class="mini-avatar admin">{{ ((current_user['name'] if current_user and current_user['name'] else 'Admin')[:2])|upper }}</span>
+            <span>{{ current_user['name'] if (current_user and current_user['name']) else 'Administrator' }}</span>
+            <small>Admin</small>
+          </a>
         </div>
         <div class="topbar-actions">
           <button type="button" class="primary-button small install-app-btn" id="install-app-btn" onclick="triggerAppInstall()">📲 Download App</button>
@@ -310,34 +317,39 @@
         <section id="students-tab" class="admin-panel">
           <div class="panel-inner">
             <div class="section-header">
-              <h2>Student Details</h2>
-              <a href="{{ url_for('export_students') }}" class="secondary-button small">📥 Export Students CSV</a>
+              <h2>Visitor Profiles &amp; Digital Passes</h2>
+              <a href="{{ url_for('export_students') }}" class="secondary-button small">📥 Export Visitors CSV</a>
             </div>
             {% if student_entries %}
               <div class="table-wrap">
                 <table class="student-table">
                   <thead>
                     <tr>
-                      <th>Name</th>
+                      <th>Visitor</th>
                       <th>Username</th>
                       <th>Email</th>
-                      <th>Phone</th>
+                      <th>Contact</th>
                       <th>Institution</th>
-                      <th>Student ID</th>
+                      <th>Pass ID</th>
                       <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {% for entry in student_entries %}
                       <tr>
-                        <td>{{ entry['name'] }}</td>
-                        <td>{{ entry['username'] }}</td>
+                        <td>
+                          <div style="display: flex; align-items: center; gap: 10px;">
+                            <span class="mini-avatar">{{ (entry['name'] or 'VS')[:2]|upper }}</span>
+                            <strong>{{ entry['name'] }}</strong>
+                          </div>
+                        </td>
+                        <td>@{{ entry['username'] }}</td>
                         <td>{{ entry['email'] or '—' }}</td>
                         <td>{{ entry['phone'] or '—' }}</td>
                         <td>{{ entry['institution'] or '—' }}</td>
-                        <td>{{ entry['student_id'] or '—' }}</td>
+                        <td><span class="section-badge">#{{ entry['student_id'] or '—' }}</span></td>
                         <td>
-                          <button type="button" class="ghost-button small" onclick="openIdCardModal('{{ entry['name'] }}', '{{ entry['student_id'] }}', '{{ entry['institution'] }}', '{{ entry['phone'] }}')">🪪 Print Pass</button>
+                          <button type="button" class="ghost-button small" onclick="openIdCardModal('{{ entry['name'] }}', '{{ entry['student_id'] }}', '{{ entry['institution'] }}', '{{ entry['phone'] }}')">🪪 View Pass</button>
                         </td>
                       </tr>
                     {% endfor %}
@@ -345,7 +357,7 @@
                 </table>
               </div>
             {% else %}
-              <p class="empty-state">No student details submitted yet.</p>
+              <p class="empty-state">No visitor profiles submitted yet.</p>
             {% endif %}
           </div>
         </section>
@@ -353,7 +365,7 @@
         <section id="users-tab" class="admin-panel">
           <div class="panel-inner">
             <div class="section-header" style="flex-wrap: wrap; gap: 10px;">
-              <h2>Users</h2>
+              <h2>Account Directory (Admin &amp; Visitors)</h2>
               <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                 {% set non_admin_count = users | rejectattr('is_admin') | list | length %}
                 {% if non_admin_count > 0 %}
@@ -366,14 +378,18 @@
             </div>
             <div class="admin-list">
               {% for user in users %}
-                <div class="admin-item compact">
-                  <div>
-                    <h3>{{ user['username'] }}</h3>
-                    <p>{{ user['email'] }} • {{ user['role'] }}</p>
+                {% set uname = user['name'] or user['username'] or 'Member' %}
+                <div class="admin-item compact profile-directory-card">
+                  <div style="display: flex; align-items: center; gap: 14px;">
+                    <span class="profile-avatar-sm {% if user['is_admin'] %}admin{% endif %}">{{ uname[:2]|upper }}</span>
+                    <div>
+                      <h3 style="margin-bottom: 2px;">{{ uname }} <small style="font-weight: 500; color: var(--muted);">(@{{ user['username'] }})</small></h3>
+                      <p>{{ user['email'] }}{% if user['phone'] %} • {{ user['phone'] }}{% endif %}{% if user['created_at'] %} • Joined {{ user['created_at'][:10] }}{% endif %}</p>
+                    </div>
                   </div>
                   <div style="display: flex; align-items: center; gap: 10px;">
                     <span class="role-badge {% if user['is_admin'] %}admin{% else %}user{% endif %}">
-                      {{ 'Admin' if user['is_admin'] else user['role'] }}
+                      {{ '🛡️ Administrator' if user['is_admin'] else ('🎓 Student' if user['role'] == 'student' else '🪪 Visitor') }}
                     </span>
                     {% if not user['is_admin'] and user['username']|lower != 'admin' %}
                       <form method="post" action="{{ url_for('admin_delete_user', user_id=user['id']) }}" onsubmit="return confirm('Remove user {{ user['username'] }}?');">
@@ -470,44 +486,7 @@
       </div>
     </div>
 
-    <!-- Digital Visitor ID Card Pass Modal -->
-    <div id="idcard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-      <div class="modal-box idcard-modal-box">
-        <div class="modal-header">
-          <h3>Student Visitor ID Pass</h3>
-          <button type="button" class="modal-close" onclick="closeIdCardModal()">&times;</button>
-        </div>
-        <div class="modal-body idcard-modal-body">
-          <div class="id-card-preview" id="id-card-printable">
-            <div class="id-card-header">
-              <div class="id-card-logo">V.U</div>
-              <div>
-                <h4>V.U ROHITH BOOKS</h4>
-                <p>DIGITAL LIBRARY VISITOR PASS</p>
-              </div>
-            </div>
-            <div class="id-card-body">
-              <div class="id-photo-placeholder">👤</div>
-              <div class="id-card-details">
-                <p class="id-name" id="card-student-name">Student Name</p>
-                <p class="id-no-badge">ID: <strong id="card-student-no">000000</strong></p>
-                <p><strong>Institution:</strong> <span id="card-institution">Library Member</span></p>
-                <p><strong>Contact:</strong> <span id="card-phone">—</span></p>
-                <p><strong>Status:</strong> <span class="tag-status">Verified Visitor</span></p>
-              </div>
-            </div>
-            <div class="id-card-footer">
-              <div class="barcode-graphic">||| | |||| | ||| |||| | |||</div>
-              <p>Authorized Digital Pass • V.U Rohith Digital Library</p>
-            </div>
-          </div>
-          <div class="idcard-actions">
-            <button type="button" class="primary-button" onclick="window.print()">🖨️ Print / Save Pass</button>
-            <button type="button" class="secondary-button" onclick="closeIdCardModal()">Close</button>
-          </div>
-        </div>
-      </div>
-    </div>
+{% include '_idcard_modal.html' %}
 
     <!-- Recent Activity Modal -->
     <div id="activity-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
