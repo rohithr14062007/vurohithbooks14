@@ -142,7 +142,7 @@ function toggleBookmark(bookId) {
   saveBookmarks(bookmarks);
   updateBookmarkUI();
   syncBookStateToServer(bookId, { is_favorite: isFav });
-  showToast(isFav ? '❤️ Saved to Favorites (Synced)' : 'Removed from Favorites');
+  showToast(isFav ? '❤️ Saved to Favorites' : 'Removed from Favorites');
 }
 
 function updateBookmarkUI() {
@@ -432,7 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('vurohith_reading_status', JSON.stringify(statuses));
       updateReadingStatusUI();
       syncBookStateToServer(bid, { reading_status: val });
-      showToast(val ? '📖 Reading status synced!' : 'Reading status cleared');
+      showToast(val ? '📖 Reading status updated!' : 'Reading status cleared');
     });
   });
 

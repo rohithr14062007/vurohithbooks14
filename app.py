@@ -1204,13 +1204,6 @@ def admin_dashboard():
 
     book_requests = get_book_requests()
     announcements = get_announcements(limit=20)
-    missing_tables = get_missing_feature_tables()
-    setup_sql = ""
-    if missing_tables:
-        sql_path = os.path.join(BASE_DIR, "supabase_setup.sql")
-        if os.path.isfile(sql_path):
-            with open(sql_path, encoding="utf-8") as sf:
-                setup_sql = sf.read()
 
     stats = {
         "total_users": len(get_users()),
@@ -1233,8 +1226,6 @@ def admin_dashboard():
         all_reviews=get_all_reviews(),
         book_requests=book_requests,
         announcements=announcements,
-        missing_tables=missing_tables,
-        setup_sql=setup_sql,
     )
 
 

@@ -136,42 +136,47 @@ h1 {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .stat-card {
   display: grid;
-  gap: 12px;
-  padding: 20px 18px;
+  gap: 8px;
+  padding: 16px 14px;
   border-radius: 18px;
   border: 1px solid var(--stroke);
   background: rgba(15, 23, 42, 0.7);
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 
 .stat-card span {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat-card strong {
-  font-size: clamp(1.6rem, 2vw, 2.3rem);
-  letter-spacing: -0.05em;
+  font-size: clamp(1.4rem, 1.8vw, 2rem);
+  letter-spacing: -0.04em;
 }
 
 .admin-tabs {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   width: 100%;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 10px 12px;
   margin-bottom: 24px;
-  border-radius: 22px;
+  border-radius: 20px;
   border: 1px solid rgba(148, 163, 184, 0.2);
   background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(18px);
@@ -180,8 +185,7 @@ h1 {
 
 .admin-tabs .admin-tab,
 .settings-tabs .admin-tab {
-  flex: 1 1 0%;
-  min-width: 0;
+  flex: 1 1 auto;
   text-align: center;
   justify-content: center;
   white-space: nowrap;
@@ -194,15 +198,21 @@ h1 {
 .admin-tab {
   appearance: none;
   border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 14px;
-  padding: 12px 20px;
+  border-radius: 12px;
+  padding: 10px 14px;
   font: inherit;
   font-weight: 600;
-  font-size: 0.94rem;
+  font-size: 0.86rem;
   background: rgba(148, 163, 184, 0.08);
   color: var(--text);
   cursor: pointer;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (max-width: 1080px) {
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .admin-tab:hover {
@@ -1971,8 +1981,24 @@ input, select, textarea, button {
   /* Admin Dashboard Layout */
   .admin-stats-grid,
   .stats-grid {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
+  }
+
+  .admin-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .admin-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-tabs .admin-tab {
+    flex: 0 0 auto !important;
   }
 
   .admin-panel-grid {
@@ -2004,7 +2030,7 @@ input, select, textarea, button {
 
   .admin-stats-grid,
   .stats-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
   .brand-block h1 {

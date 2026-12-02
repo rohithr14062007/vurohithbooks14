@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='4') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='4') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='5') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='5') }}"></script>
   </head>
   <body>
     <div class="page-shell admin-shell">
@@ -47,21 +47,6 @@
       {% endwith %}
 
       <main class="admin-main">
-        {% if missing_tables %}
-          <div class="sql-setup-banner">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-              <div>
-                <strong>☁️ Enable Supabase Cloud Sync for New Features</strong>
-                <p style="margin: 4px 0 0; font-size: 0.88rem; color: var(--muted);">
-                  Missing Supabase table(s): <code>{{ missing_tables | join(', ') }}</code>. Currently using temporary local fallback. Run <code>supabase_setup.sql</code> once in your Supabase SQL Editor for permanent cloud sync across Render/Railway.
-                </p>
-              </div>
-              <button type="button" class="secondary-button small" onclick="copySetupSql()">📋 Copy SQL</button>
-            </div>
-            <textarea id="setup-sql-text" readonly rows="4" style="margin-top: 10px; font-family: monospace; font-size: 0.78rem; min-height: 90px;">{{ setup_sql }}</textarea>
-          </div>
-        {% endif %}
-
         <section class="stats-grid">
           <div class="stat-card">
             <span>Total Users</span>
@@ -92,12 +77,12 @@
         <nav class="admin-tabs" aria-label="Admin sections">
           <button type="button" class="admin-tab active" data-target="inventory-tab">Book Inventory</button>
           <button type="button" class="admin-tab" data-target="upload-tab">Upload</button>
+          <button type="button" class="admin-tab" data-target="categories-tab">Categories</button>
           <button type="button" class="admin-tab" data-target="requests-tab">Requests ({{ stats['pending_requests'] }})</button>
           <button type="button" class="admin-tab" data-target="notices-tab">Notice Board</button>
-          <button type="button" class="admin-tab" data-target="categories-tab">Categories</button>
           <button type="button" class="admin-tab" data-target="students-tab">Student Details</button>
           <button type="button" class="admin-tab" data-target="users-tab">Users</button>
-          <button type="button" class="admin-tab" data-target="reviews-tab">Reviews & Ratings</button>
+          <button type="button" class="admin-tab" data-target="reviews-tab">Reviews &amp; Ratings</button>
         </nav>
 
         <section id="inventory-tab" class="admin-panel active">

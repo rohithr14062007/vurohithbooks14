@@ -14,8 +14,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='4') }}" />
-    <script defer src="{{ url_for('static', filename='script.js', v='4') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='5') }}" />
+    <script defer src="{{ url_for('static', filename='script.js', v='5') }}"></script>
   </head>
   <body class="{% if logged_in %}logged-in{% endif %} {% if owner_logged %}owner-logged{% endif %}" data-default-section="{{ default_section }}" data-logged-in="{{ 'true' if logged_in else 'false' }}" data-user-states='{{ (user_states or {"bookmarks": [], "statuses": {}}) | tojson }}'>
     <div class="page-shell">
@@ -514,7 +514,6 @@
           <div class="panel-inner">
             <div class="section-header">
               <h2>My Favorite Books ❤️</h2>
-              <span class="section-badge">Synced across devices</span>
             </div>
             <div class="books-grid" id="favorites-grid-container">
               <p class="empty-state" id="no-favorites-msg">No bookmarked books yet. Click ♡ on any book to add it to your favorites!</p>
