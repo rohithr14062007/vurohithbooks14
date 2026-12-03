@@ -4,6 +4,7 @@ import io
 import json
 import mimetypes
 import sqlite3
+import tempfile
 import uuid
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
@@ -16,33 +17,59 @@ from werkzeug.utils import secure_filename
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# Load environment variables from the project file regardless of launch directory.
-load_dotenv(os.path.join(BASE_DIR, "supabase.env"), override=True)
+# Load environment variables from the project file if present locally.
+env_file_path = os.path.join(BASE_DIR, "supabase.env")
+if os.path.isfile(env_file_path):
+    load_dotenv(env_file_path, override=True)
 
-supabase_url = os.environ.get("SUPABASE_URL")
+supabase_url = (os.environ.get("SUPABASE_URL") or "").strip().strip('"').strip("'")
 supabase_key = (
     os.environ.get("SUPABASE_SECRET_KEY")
     or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
     or os.environ.get("SUPABASE_KEY")
     or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
     or os.environ.get("SUPABASE_ANON_KEY")
-)
+    or ""
+).strip().strip('"').strip("'")
 
-if not supabase_url or not supabase_key:
-    raise RuntimeError(
-        "Could not initialize Supabase: Supabase credentials not found in environment. "
+supabase = None
+_supabase_init_error = None
+if supabase_url and supabase_key:
+    try:
+        supabase = create_client(supabase_url, supabase_key)
+    except Exception as exc:
+        _supabase_init_error = f"Could not initialize Supabase client: {exc}"
+        print(f"Warning: {_supabase_init_error}")
+else:
+    _supabase_init_error = (
+        "Supabase credentials not found in environment. "
         f"URL: {bool(supabase_url)}, KEY: {bool(supabase_key)}"
     )
+    print(f"Warning: {_supabase_init_error}")
 
-supabase = create_client(supabase_url, supabase_key)
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
-LOCAL_DB_PATH = os.path.join(BASE_DIR, "books.db")
+IS_SERVERLESS = bool(
+    os.environ.get("VERCEL")
+    or os.environ.get("VERCEL_ENV")
+    or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+)
+WRITABLE_DIR = (
+    tempfile.gettempdir()
+    if (IS_SERVERLESS or not os.access(BASE_DIR, os.W_OK))
+    else BASE_DIR
+)
+UPLOAD_FOLDER = os.path.join(WRITABLE_DIR, "uploads")
+LOCAL_DB_PATH = os.path.join(WRITABLE_DIR, "books.db")
 STORAGE_BUCKET = (os.environ.get("SUPABASE_STORAGE_BUCKET") or "My Files").strip() or "My Files"
 COVER_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+try:
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+except OSError:
+    UPLOAD_FOLDER = os.path.join(tempfile.gettempdir(), "uploads")
+    LOCAL_DB_PATH = os.path.join(tempfile.gettempdir(), "books.db")
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app.config.update(
     SECRET_KEY=os.environ.get("FLASK_SECRET_KEY", "rohith-books-secret-2026"),
@@ -738,6 +765,12 @@ def get_student_entries():
 
 @app.route("/")
 def home():
+    if not supabase:
+        flash(
+            _supabase_init_error
+            or "Supabase credentials are missing. Add SUPABASE_URL and SUPABASE_KEY in environment variables.",
+            "error",
+        )
     user = get_user_by_id(session.get("user_id"))
     if user and user.get("is_admin"):
         return redirect(url_for("admin_dashboard"))
@@ -1946,8 +1979,23 @@ def serve_sw():
     return response
 
 
+@app.route("/favicon.ico")
+def serve_favicon():
+    return send_from_directory(
+        os.path.join(BASE_DIR, "static"),
+        "icon-192.png",
+        mimetype="image/png",
+    )
+
+
 @app.route("/health")
 def health_check():
+    if not supabase:
+        return {
+            "status": "error",
+            "supabase_connected": False,
+            "error": _supabase_init_error or "Supabase client not initialized.",
+        }, 503
     try:
         supabase.table("users").select("id").limit(1).execute()
         return {"status": "ok", "supabase_connected": True}, 200
